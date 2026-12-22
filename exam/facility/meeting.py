@@ -1,0 +1,560 @@
+# -*- coding: utf-8 -*-
+"""Run the facility meeting (see meeting_brief.md): the board that specifies and reviews the judging chain.
+
+  python exam/facility/meeting.py detach <1|2|3|4> [kimi deepseek minimax]   one detached process per member
+  python exam/facility/meeting.py round <1|2|3|4> <member>             one member, in the foreground
+  python exam/facility/meeting.py status                             logs of the members
+  python exam/facility/meeting.py digest <1|2|3|4>                     compact list of what each member filed
+  python exam/facility/meeting.py local <1|2|3>                      local Ollama models, advisory
+
+Members are model families other than the plugin author's. Round 1 collects independent positions (in three
+small requests per member: the contract, the grader, the rest of the chain — one request per area, because a
+single request with every attachment exceeded the providers' time and output limits), round 2 the cross-critique
+of everyone's round-1 issues, round 3 the sign-off on the compiled specification (spec.md).
+Answers use a line-based block format, not JSON: values never need escaping, and a broken line costs only that line.
+API keys are read from the environment and never printed or saved.
+"""
+import importlib.util, io, json, os, re, subprocess, sys, time
+
+sys.stdout.reconfigure(encoding="utf-8")
+HERE = os.path.dirname(os.path.abspath(__file__))
+EXAM = os.path.dirname(HERE)
+REPO = os.path.dirname(EXAM)
+ORACLES = os.path.join(EXAM, "oracles")
+_spec = importlib.util.spec_from_file_location("ask", os.path.join(EXAM, "ask_examiners.py"))
+ask = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ask)
+MEMBERS = {"kimi": "kimi-k3.1-pro-highspeed", "deepseek": "deepseek-v4-pro", "minimax": "minimax-m4-chunked"}
+LOCAL = ["qwen3.5:9b", "gemma4:12b"]
+AREAS = {"contract": "contract_issues", "grader": "grader_issues", "validation": "validation_issues", "live": "live_issues"}
+SEGMENTS = ("contract", "grader", "validation", "live")
+
+
+def read(path):
+    return io.open(path, encoding="utf-8", errors="replace").read()
+
+
+def attachment(name):
+    if name == "brief":
+        return "exam_brief.md (section 3 'Contract' is the normative text)", read(os.path.join(EXAM, "exam_brief.md"))
+    if name == "grader":
+        return "grade.mjs (the grader; --selftest is its built-in check)", read(os.path.join(EXAM, "grade.mjs"))
+    if name == "live":
+        return "live.py (the live exam and its pass criteria)", read(os.path.join(EXAM, "live.py"))
+    source = read(os.path.join(EXAM, "ask_examiners.py"))
+    functions = [match.group(0).rstrip() for name_ in ("is_content", "validate_paper", "validate_live", "_has_empty_step")
+                 for match in [re.search(r"(?ms)^def %s\(.*?(?=^def |\Z)" % name_, source)] if match]
+    return "admissibility checks (from ask_examiners.py)", "\n\n".join(functions)
+
+
+OBSERVATIONS = """Observations already made by the secretary while grading partial papers (raw facts, not conclusions):
+O1. The first grader version tracked messages by array position; after a removal later messages shifted and got
+    wrong verdicts in pairs ("expected remove, did trim" followed by "expected keep, did remove"). It was changed
+    to track by object identity. The grader had no selftest at that time.
+O2. An examiner gave, for a malformed message (a null entry, and a message whose `parts` is not an array),
+    action keep with sent_parts []. The grader reports sent: null for such messages and prints a mismatch
+    ("requires sending [], the plugin sends null"). Which side is wrong, and what must the rule be?
+O3. An examiner wrote one case whose `expected` list is shorter than its `messages` list; the grader marks the
+    case "ungradeable" instead of failing it. Is that right, and when must a whole paper be rejected?
+O4. Examiners hit output limits and gateway time-outs (Kimi ends a request at 300 s); one answer was cut off in
+    the middle of a JSON document; another had broken quoting. Papers are therefore collected in several requests.
+O5. An isolated integration run looked flaky until the cause was found: the live model index no longer listed the
+    dummy model used by the test. Lesson: an unexpected FAIL in the facility must be diagnosed before it is
+    attributed to the plugin.
+O6. Two examiners independently gave, for malformed messages (a null entry; a message without info; parts being
+    null or a string), action keep with sent_parts []. The grader represents such messages as sent: null and
+    reports a mismatch. Which representation must the grader accept, and exactly when is sent_parts compared?
+O7. Contract contradiction: the Definitions say values that are not objects are never content-bearing (so an
+    assistant message [step-start, 42, step-finish] has only empty steps and R1 removes it), while section 2 and
+    the last paragraph of section 4.1 say malformed input, including parts that are not objects, is left unchanged.
+    The plugin removes such a message; one examiner required keep.
+O8. Plugin versus contract: a part with type '' (the empty string). The contract says only a missing or non-string
+    type is never content-bearing and unknown types are content; the plugin treats '' as no content and removes a
+    message whose only other parts are markers. An examiner required keep.
+"""
+
+FORMAT_COMMON = """Plain text, no markdown fences, no JSON except on CASE lines. One block per issue:
+
+ISSUE <area>:<id>            area is contract | grader | validation | live ; id like C1, G1, V1, L1
+severity: bug | gap | risk | nit      (bug = a wrong verdict is possible; gap = a situation is not covered; risk = fragile)
+where: at most 20 words
+quote: the exact words you refer to (at most 25 words), or: none
+what: one line, at most 50 words
+correct: what a careful reader of the contract requires, at most 40 words
+current: what the attached machinery does instead, at most 40 words, or: unknown
+fix: the precise rule or code; may take several lines; the block ends at the next CASE or END line
+CASE {"messages": [...], "expected": [...]}        optional, valid JSON on this one line
+END
+
+Rules: never use the double-quote character inside a value line (write 'x' or `x` instead). An issue without a
+concrete counterexample (a CASE line, or correct-versus-current stated precisely) is invalid. Do not restate the
+attachments. No praise."""
+
+FORMAT_GRADER = """Also file meta tests, at most 4, that the grader itself must pass:
+
+META <id>
+name: at most 15 words
+stand_in: a wrong plugin or input described so that it can be written as code (at most 50 words)
+detected: what a correct grader must print for it (at most 30 words)
+END"""
+
+FORMAT_CHAIN = """Last block of your answer:
+
+DECISION_RULE
+at most 80 words: under exactly which conditions the plugin passes the whole exam (cases, ungradeable cases, papers, live runs)
+END"""
+
+FORMAT_VOTE = """Vote on every issue filed by the OTHER members (listed below, one block each), and ALSO on the
+secretary's observations O6, O7 and O8 above: for each of them file an ISSUE block (id S6, S7, S8; area as
+appropriate) with your proposed resolution, so that it is voted on like any other issue. One block per vote:
+
+VOTE <member>:<area>:<id>
+decision: accept | modify | reject
+reason: at most 40 words; for reject this must be the counterexample
+revised: only for modify: the complete revised rule or code (several lines allowed, until END)
+END
+
+You may add new issues in the round-1 block format (ISSUE ... END) after your votes. Never use the double-quote
+character inside a value line. Vote on every issue; do not skip any."""
+
+FORMAT_SIGNOFF = """Answer with:
+
+SIGNOFF approve | object
+VOTE_A3 keep | process            your vote on clause A3 only (keep = leave such a whole message unchanged; process = classify and apply R1/R2)
+NOTE at most 60 words
+OBJECTION <clause id>            one block per objection; none when you approve
+reason: at most 60 words
+counterexample: the concrete input that shows the clause is wrong
+required_change: the precise change
+END
+
+Approve unless you can give a concrete counterexample showing that a clause produces a wrong verdict, cannot be
+implemented as written, or contradicts another clause."""
+
+FORMAT_ROUND4 = """Answer in line-based blocks, not JSON. Do all four tasks:
+
+SIGNOFF approve | object
+VOTE_B6 adopt | reject                 vote on the H.7 B6 amendment
+H11 1 confirm | object
+reason: required for object; omit for confirm
+END
+H11 2 confirm | object
+reason: required for object; omit for confirm
+END
+H11 3 confirm | object
+reason: required for object; omit for confirm
+END
+H11 4 confirm | object
+reason: required for object; omit for confirm
+END
+H11 5 confirm | object
+reason: required for object; omit for confirm
+END
+H11 6 confirm | object
+reason: required for object; omit for confirm
+END
+OBJECTION <clause id>                  required when SIGNOFF is object; one block per objection
+reason: at most 60 words
+counterexample: a concrete reproducible input and the wrong result it exposes
+required_change: the precise change
+END
+<filename>.mjs                         basename only; this line must immediately precede the fence
+```js
+// one independent ES-module contract reference implementation
+```
+
+Vote on H.11 items 1 through 6 exactly once each. Derive the implementation only from A1-A7 as amended by H.
+Its default export must be sanitize(messages), mutate and return the same messages array, and never throw.
+Do not read or consult any plugin source or existing reference implementation. The fenced JavaScript is the only
+fenced code block in the answer. An incomplete or ambiguous answer is unusable and will not be repaired."""
+
+
+# ---------- line-based block format ----------
+
+def parse_blocks(text):
+    blocks, current, field = [], None, None
+    for raw in text.splitlines():
+        line = raw.strip()
+        head = line.split(" ", 1)[0].upper() if line else ""
+        if head in ("ISSUE", "META", "VOTE", "OBJECTION", "H11"):
+            current = {"kind": head, "header": line.split(" ", 1)[1].strip() if " " in line else "", "fields": {}}
+            blocks.append(current)
+            field = None
+        elif head in ("DECISION_RULE", "SIGNOFF", "NOTE", "VOTE_A3", "VOTE_B6"):
+            current = {"kind": head, "header": "", "fields": {"text": line.split(" ", 1)[1].strip() if " " in line else ""}}
+            blocks.append(current)
+            field = "text"
+        elif head == "CASE":
+            payload = line.split(" ", 1)[1] if " " in line else ""
+            if current is not None:
+                try:
+                    current["fields"]["case"] = json.loads(payload)
+                except ValueError:
+                    current["fields"]["case_broken"] = payload[:200]
+            field = None
+        elif head == "END":
+            current, field = None, None
+        elif current is not None and re.match(r"^[a-z_]+:", line):
+            field, value = line.split(":", 1)
+            current["fields"][field.strip()] = value.strip()
+        elif current is not None and field:
+            current["fields"][field] = (current["fields"].get(field, "") + " " + line).strip()
+    return blocks
+
+
+def issue_from_block(block):
+    area, _, ident = block["header"].partition(":")
+    issue = dict(block["fields"])
+    issue.update(area=area.strip(), id=ident.strip())
+    return issue
+
+
+def folder(round_number):
+    path = os.path.join(HERE, "rounds", "round%d" % round_number)
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def save_answer(round_number, member, suffix, text):
+    """Saves the raw answer and its parsed blocks; returns the blocks (or None when there is nothing usable)."""
+    base = os.path.join(folder(round_number), member + suffix)
+    io.open(base + ".txt", "w", encoding="utf-8").write(text)
+    blocks = parse_blocks(text)
+    io.open(base + ".json", "w", encoding="utf-8").write(json.dumps(blocks, ensure_ascii=False, indent=1))
+    return blocks
+
+
+def single_decision(blocks, kind, choices, errors):
+    values = [b["fields"].get("text", "").strip().lower() for b in blocks if b["kind"] == kind]
+    if len(values) != 1 or values[0] not in choices:
+        errors.append("%s must occur once and be %s" % (kind, " or ".join(choices)))
+        return None
+    return values[0]
+
+
+def parsed_objections(blocks, errors):
+    objections = []
+    for block in [b for b in blocks if b["kind"] == "OBJECTION"]:
+        fields = block["fields"]
+        objection = {"clause": block["header"].strip()}
+        for key in ("reason", "counterexample", "required_change"):
+            objection[key] = fields.get(key, "").strip()
+        if not all(objection.values()):
+            errors.append("OBJECTION %s needs clause, reason, counterexample and required_change" % (objection["clause"] or "?"))
+        objections.append(objection)
+    return objections
+
+
+def parse_round4(text):
+    blocks = parse_blocks(text)
+    errors = []
+    signoff = single_decision(blocks, "SIGNOFF", ("approve", "object"), errors)
+    vote_b6 = single_decision(blocks, "VOTE_B6", ("adopt", "reject"), errors)
+    h11 = []
+    for block in [b for b in blocks if b["kind"] == "H11"]:
+        match = re.fullmatch(r"([1-6])\s+(confirm|object)", block["header"])
+        if not match:
+            errors.append("invalid H11 header: %s" % (block["header"] or "?"))
+            continue
+        item, decision = int(match.group(1)), match.group(2)
+        reason = block["fields"].get("reason", "").strip()
+        if decision == "object" and not reason:
+            errors.append("H11 %d object needs a reason" % item)
+        h11.append({"item": item, "decision": decision, "reason": reason})
+    if sorted(entry["item"] for entry in h11) != list(range(1, 7)):
+        errors.append("H11 must contain items 1 through 6 exactly once")
+    h11.sort(key=lambda entry: entry["item"])
+    objections = parsed_objections(blocks, errors)
+    if signoff == "object" and not objections:
+        errors.append("SIGNOFF object needs at least one OBJECTION")
+    if signoff == "approve" and objections:
+        errors.append("SIGNOFF approve cannot include OBJECTION blocks")
+    oracle_pattern = r"(?ms)^([A-Za-z0-9][A-Za-z0-9._-]*\.mjs)[ \t]*\r?\n```js[ \t]*\r?\n(.*?)^```[ \t]*\r?$"
+    matches = list(re.finditer(oracle_pattern, text))
+    fences = re.findall(r"(?m)^```js[ \t]*\r?$", text)
+    oracle_filename, oracle_source = None, None
+    if len(matches) != 1 or len(fences) != 1:
+        errors.append("reference implementation needs exactly one filename line followed by one js fence")
+    else:
+        oracle_filename, oracle_source = matches[0].group(1), matches[0].group(2)
+    return {"usable": not errors, "errors": errors, "signoff": signoff, "vote_b6": vote_b6, "h11": h11,
+            "objections": objections, "oracle_filename": oracle_filename, "oracle_source": oracle_source}
+
+
+def write_exact(path, text):
+    with io.open(path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(text)
+
+
+def save_round4_answer(member, text):
+    base = os.path.join(folder(4), member)
+    save_answer(4, member, "", text)
+    parsed = parse_round4(text)
+    write_exact(base + ".parse.json", json.dumps(parsed, ensure_ascii=False, indent=1) + "\n")
+    if not parsed["usable"]:
+        return parsed
+    write_exact(base + ".signoff.txt", parsed["signoff"] + "\n")
+    write_exact(base + ".vote_b6.txt", parsed["vote_b6"] + "\n")
+    write_exact(base + ".h11.json", json.dumps(parsed["h11"], ensure_ascii=False, indent=1) + "\n")
+    write_exact(base + ".objections.json", json.dumps(parsed["objections"], ensure_ascii=False, indent=1) + "\n")
+    write_exact(base + ".oracle.mjs", parsed["oracle_source"])
+    os.makedirs(ORACLES, exist_ok=True)
+    write_exact(os.path.join(ORACLES, member + ".mjs"), parsed["oracle_source"])
+    return parsed
+
+
+def call(member, prompt, timeout=900):
+    return ask.call_cloud(MEMBERS[member], prompt, timeout=timeout)
+
+
+# ---------- round 1 ----------
+
+def segment_prompt(segment):
+    brief = read(os.path.join(HERE, "meeting_brief.md"))
+    if segment == "contract":
+        task = "Review the CONTRACT for ambiguity, gaps and contradictions. File at most 5 issues (C1..C5)."
+        names, extra = ["brief"], ""
+    elif segment == "grader":
+        task = "Review the GRADER. File at most 5 issues (G1..G5) and at most 4 META tests (M1..M4)."
+        names, extra = ["brief", "grader"], "\n\n" + FORMAT_GRADER
+    elif segment == "validation":
+        task = "Review the ADMISSIBILITY checks (when is a paper or a case gradeable). File at most 4 issues (V1..V4). Be terse."
+        names, extra = ["brief", "validate"], ""
+    else:
+        task = ("Review the LIVE exam (pass criteria, materialisation, cleanup). File at most 4 issues (L1..L4), be terse, "
+                "and end with the DECISION_RULE block.")
+        names, extra = ["brief", "live"], "\n\n" + FORMAT_CHAIN
+    body = "\n\n".join("===== ATTACHMENT: %s =====\n%s" % attachment(name) for name in names)
+    return (brief + "\n\n" + OBSERVATIONS + "\n===== ROUND 1, YOUR TASK NOW =====\n" + task + " Be terse.\n\n" + body
+            + "\n\n===== OUTPUT FORMAT =====\n" + FORMAT_COMMON + extra)
+
+
+def run_segment(member, segment):
+    base = os.path.join(folder(1), "%s.%s" % (member, segment))
+    if os.path.exists(base + ".json"):
+        blocks = json.load(io.open(base + ".json", encoding="utf-8"))
+        print("round 1 %-9s %-8s reused" % (member, segment), flush=True)
+        return blocks
+    started = time.time()
+    text, status = call(member, segment_prompt(segment))
+    print("round 1 %-9s %-8s %s %4.0fs %s" % (member, segment, "ok" if text else "FAILED", time.time() - started, status.replace("\n", " ")[:60]), flush=True)
+    if not text:
+        return []
+    blocks = save_answer(1, member, "." + segment, text)
+    kinds = {}
+    for block in blocks:
+        kinds[block["kind"]] = kinds.get(block["kind"], 0) + 1
+    print("round 1 %-9s %-8s blocks=%s" % (member, segment, kinds), flush=True)
+    return blocks
+
+
+def merge_member(member):
+    merged = {"family": member, "contract_issues": [], "grader_issues": [], "validation_issues": [], "live_issues": [],
+              "meta_tests": [], "decision_rule": "", "notes": ""}
+    # the first layout had one 'chain' segment for validation + live; it is accepted when that file exists
+    segments = SEGMENTS[:2] + (("chain",) if os.path.exists(os.path.join(folder(1), member + ".chain.json")) else SEGMENTS[2:])
+    for segment in segments:
+        path = os.path.join(folder(1), "%s.%s.json" % (member, segment))
+        if not os.path.exists(path):
+            return None
+        for block in json.load(io.open(path, encoding="utf-8")):
+            kind, fields = block["kind"], block["fields"]
+            if kind == "ISSUE":
+                issue = issue_from_block(block)
+                merged.setdefault(AREAS.get(issue["area"], "unsorted"), []).append(issue)
+            elif kind == "META":
+                merged["meta_tests"].append({"id": block["header"], **fields})
+            elif kind == "DECISION_RULE":
+                merged["decision_rule"] = fields.get("text", "")
+            elif kind == "NOTE":
+                merged["notes"] = (merged["notes"] + " " + fields.get("text", "")).strip()
+    io.open(os.path.join(folder(1), member + ".json"), "w", encoding="utf-8").write(json.dumps(merged, ensure_ascii=False, indent=1))
+    return merged
+
+
+def round1(member):
+    segments = SEGMENTS[:2] + (("chain",) if os.path.exists(os.path.join(folder(1), member + ".chain.json")) else SEGMENTS[2:])
+    for segment in segments:
+        run_segment(member, segment)
+    merged = merge_member(member)
+    if merged is None:
+        print("round 1 %-9s INCOMPLETE" % member, flush=True)
+        return False
+    print("round 1 %-9s merged %s meta_tests=%d" % (member, {area: len(merged[area]) for area in AREAS.values()}, len(merged["meta_tests"])), flush=True)
+    return True
+
+
+# ---------- rounds 2 and 3 ----------
+
+def issue_lines(issue, member):
+    lines = ["ISSUE %s:%s:%s" % (member, issue["area"], issue["id"])]
+    for key in ("severity", "where", "quote", "what", "correct", "current", "fix"):
+        if issue.get(key):
+            lines.append("%s: %s" % (key, issue[key]))
+    if isinstance(issue.get("case"), dict):
+        lines.append("CASE " + json.dumps(issue["case"], ensure_ascii=False, separators=(",", ":")))
+    lines.append("END")
+    return lines
+
+
+def filed(round_number):
+    out = {}
+    for name in os.listdir(folder(round_number)):
+        if name.endswith(".json") and "." not in name[:-5]:
+            out[name[:-5]] = json.load(io.open(os.path.join(folder(round_number), name), encoding="utf-8"))
+    return out
+
+
+def round2(member):
+    """Votes on the issues of each other member, one request per other member (short answers stay within limits).
+    The secretary's observations O6-O8 are put up for resolution in the first request only."""
+    positions = filed(1)
+    ok, first = True, True
+    merged = []
+    for target in [name for name in positions if name != member]:
+        base = os.path.join(folder(2), "%s.on-%s" % (member, target))
+        if not os.path.exists(base + ".json"):
+            lines = [line for area in AREAS.values() for issue in positions[target].get(area, []) for line in issue_lines(issue, target)]
+            extra = FORMAT_VOTE if first else FORMAT_VOTE.replace(
+                ", and ALSO on the\nsecretary's observations O6, O7 and O8 above: for each of them file an ISSUE block (id S6, S7, S8; area as\nappropriate) with your proposed resolution, so that it is voted on like any other issue.", ".")
+            prompt = (read(os.path.join(HERE, "meeting_brief.md")) + "\n\n===== ROUND 2: critique the issues filed by ONE other member: %s =====\n" % target
+                      + "===== ATTACHMENT: %s =====\n%s" % attachment("brief") + "\n\n===== ROUND-1 ISSUES OF %s =====\n" % target
+                      + "\n".join(lines) + "\n\n===== OUTPUT FORMAT =====\n" + extra)
+            started = time.time()
+            text, status = call(member, prompt)
+            print("round 2 %-9s on %-8s %s %4.0fs %s" % (member, target, "ok" if text else "FAILED", time.time() - started, status.replace("\n", " ")[:60]), flush=True)
+            if not text:
+                ok = False
+                first = False
+                continue
+            save_answer(2, member, ".on-" + target, text)
+        else:
+            print("round 2 %-9s on %-8s reused" % (member, target), flush=True)
+        merged.extend(json.load(io.open(base + ".json", encoding="utf-8")))
+        first = False
+    if ok:
+        io.open(os.path.join(folder(2), member + ".json"), "w", encoding="utf-8").write(json.dumps(merged, ensure_ascii=False, indent=1))
+        tally = {}
+        for block in merged:
+            if block["kind"] == "VOTE":
+                decision = block["fields"].get("decision", "?").lower()[:3]
+                tally[decision] = tally.get(decision, 0) + 1
+        print("round 2 %-9s votes=%s new_issues=%d" % (member, tally, sum(1 for b in merged if b["kind"] == "ISSUE")), flush=True)
+    return ok
+
+
+def round3(member):
+    prompt = (read(os.path.join(HERE, "meeting_brief.md")) + "\n\n===== ROUND 3: sign off on the compiled specification, or object with a counterexample =====\n"
+              + read(os.path.join(HERE, "spec.md")) + "\n\n===== OUTPUT FORMAT =====\n" + FORMAT_SIGNOFF)
+    started = time.time()
+    text, status = call(member, prompt)
+    print("round 3 %-9s %s %4.0fs %s" % (member, "ok" if text else "FAILED", time.time() - started, status.replace("\n", " ")[:60]), flush=True)
+    if not text:
+        return False
+    blocks = save_answer(3, member, "", text)
+    signoff = next((b["fields"].get("text") for b in blocks if b["kind"] == "SIGNOFF"), "?")
+    print("round 3 %-9s signoff=%s objections=%d" % (member, signoff, sum(1 for b in blocks if b["kind"] == "OBJECTION")), flush=True)
+    return True
+
+
+def round4_prompt():
+    return ("===== ROUND 4: sign off specification v2, vote, and independently implement the contract =====\n"
+            "The only attached material is the complete specification below. Do not use or request any other source.\n\n"
+            + read(os.path.join(HERE, "spec.md")) + "\n\n===== OUTPUT FORMAT =====\n" + FORMAT_ROUND4)
+
+
+def round4(member):
+    started = time.time()
+    text, status = call(member, round4_prompt())
+    print("round 4 %-9s %s %4.0fs %s" % (member, "ok" if text else "FAILED", time.time() - started, status.replace("\n", " ")[:60]), flush=True)
+    if not text:
+        return False
+    parsed = save_round4_answer(member, text)
+    if not parsed["usable"]:
+        print("round 4 %-9s UNUSABLE: %s" % (member, " | ".join(parsed["errors"])), flush=True)
+        return False
+    print("round 4 %-9s signoff=%s vote_b6=%s h11=%d objections=%d oracle=%s" %
+          (member, parsed["signoff"], parsed["vote_b6"], len(parsed["h11"]), len(parsed["objections"]), parsed["oracle_filename"]), flush=True)
+    return True
+
+
+def digest(round_number):
+    cut = lambda text, size=170: " ".join(str(text or "").split())[:size]
+    for member, data in filed(round_number).items():
+        print("=== %s ===" % member)
+        if round_number == 1:
+            for area in AREAS.values():
+                for issue in data.get(area, []):
+                    print("  [%s] %s:%s %s" % (cut(issue.get("severity"), 4), member, issue.get("id"), cut(issue.get("what"), 190)))
+                    print("         fix: %s" % cut(issue.get("fix"), 230))
+            for test in data.get("meta_tests", []):
+                print("  [meta] %s: %s | must print: %s" % (test.get("id"), cut(test.get("name"), 100), cut(test.get("detected"), 110)))
+            print("  [rule] %s" % cut(data.get("decision_rule"), 520))
+        elif round_number == 2:
+            for block in json.load(io.open(os.path.join(folder(2), member + ".json"), encoding="utf-8")):
+                if block["kind"] == "VOTE" and block["fields"].get("decision", "").lower().startswith(("mod", "rej")):
+                    fields = block["fields"]
+                    print("  [%s] %s: %s %s" % (cut(fields.get("decision"), 3), block["header"], cut(fields.get("reason"), 200), ("-> " + cut(fields.get("revised"), 260)) if fields.get("revised") else ""))
+                elif block["kind"] == "ISSUE":
+                    print("  [new] %s" % cut(block["fields"].get("what"), 190))
+        elif round_number == 3:
+            for block in json.load(io.open(os.path.join(folder(3), member + ".json"), encoding="utf-8")):
+                if block["kind"] == "SIGNOFF":
+                    print("  signoff: %s" % block["fields"].get("text"))
+                elif block["kind"] == "NOTE":
+                    print("  note: %s" % cut(block["fields"].get("text"), 360))
+                elif block["kind"] == "OBJECTION":
+                    print("  [objection] %s :: %s :: needs: %s" % (block["header"], cut(block["fields"].get("reason"), 260), cut(block["fields"].get("required_change"), 260)))
+        elif round_number == 4:
+            path = os.path.join(folder(4), member + ".parse.json")
+            if not os.path.exists(path):
+                print("  UNUSABLE: no parsed round-4 answer")
+                continue
+            parsed = json.load(io.open(path, encoding="utf-8"))
+            if not parsed.get("usable"):
+                print("  UNUSABLE: %s" % cut(" | ".join(parsed.get("errors", [])), 500))
+                continue
+            print("  signoff: %s | vote_b6: %s | oracle: %s" % (parsed["signoff"], parsed["vote_b6"], parsed["oracle_filename"]))
+            for entry in parsed["h11"]:
+                print("  H11.%d %s%s" % (entry["item"], entry["decision"], (": " + cut(entry["reason"], 220)) if entry["reason"] else ""))
+            for objection in parsed["objections"]:
+                print("  [objection] %s :: %s" % (objection["clause"], cut(objection["reason"], 300)))
+
+
+def main():
+    mode = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if mode == "round":
+        round_number, member = int(sys.argv[2]), sys.argv[3]
+        run = {1: round1, 2: round2, 3: round3, 4: round4}[round_number]
+        if member == "local":
+            ok = True
+            global call
+            cloud_call = call
+            for model in LOCAL:
+                call = lambda _member, prompt, m=model: ask.call_local(m, prompt, timeout=1500)
+                ok = run(model.replace(":", "-")) and ok
+            call = cloud_call
+            return 0 if ok else 1
+        return 0 if run(member) else 1
+    if mode == "detach":
+        round_number = int(sys.argv[2])
+        for member in sys.argv[3:] or list(MEMBERS):
+            log = open(os.path.join(folder(round_number), member + ".log"), "w", encoding="utf-8")
+            subprocess.Popen([sys.executable, os.path.abspath(__file__), "round", str(round_number), member], stdout=log, stderr=subprocess.STDOUT,
+                             cwd=HERE, creationflags=0x00000008 | 0x00000200, close_fds=True)
+            print("round %d %-9s started" % (round_number, member))
+        return 0
+    if mode == "digest":
+        digest(int(sys.argv[2]))
+        return 0
+    for round_number in (1, 2, 3, 4):
+        if os.path.isdir(folder(round_number)):
+            for name in sorted(os.listdir(folder(round_number))):
+                if name.endswith(".log"):
+                    print("--- round %d %s ---" % (round_number, name[:-4]))
+                    print(read(os.path.join(folder(round_number), name)).strip()[-1200:])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
