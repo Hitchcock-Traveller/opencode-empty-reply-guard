@@ -5,6 +5,7 @@
   python exam/facility/meeting.py round <1|2|3|4> <member>             one member, in the foreground
   python exam/facility/meeting.py status                             logs of the members
   python exam/facility/meeting.py digest <1|2|3|4>                     compact list of what each member filed
+  python exam/facility/meeting.py recheck 4 [kimi deepseek minimax]    confirm reproduced objections, foreground
   python exam/facility/meeting.py local <1|2|3>                      local Ollama models, advisory
 
 Members are model families other than the plugin author's. Round 1 collects independent positions (in three
@@ -168,6 +169,20 @@ Its default export must be sanitize(messages), mutate and return the same messag
 Do not read or consult any plugin source or existing reference implementation. The fenced JavaScript is the only
 fenced code block in the answer. An incomplete or ambiguous answer is unusable and will not be repaired."""
 
+FORMAT_RECHECK = """Answer in line-based blocks, not JSON:
+
+RECHECK confirm | object
+NOTE at most 60 words
+OBJECTION <clause id>                  required when RECHECK is object; one block per objection
+reason: why the reproduction is wrong, or what remains wrong
+counterexample: a concrete reproducible input and the wrong result it exposes
+required_change: the precise change
+END
+
+Use confirm only when the attached reproduction is correct, or, if none is attached, you have no further objection.
+Use object only with a concrete reproducible counterexample. Do not repeat an example that the attachment already
+refutes. Incomplete or ambiguous answers are unusable and will not be repaired."""
+
 
 # ---------- line-based block format ----------
 
@@ -180,7 +195,7 @@ def parse_blocks(text):
             current = {"kind": head, "header": line.split(" ", 1)[1].strip() if " " in line else "", "fields": {}}
             blocks.append(current)
             field = None
-        elif head in ("DECISION_RULE", "SIGNOFF", "NOTE", "VOTE_A3", "VOTE_B6"):
+        elif head in ("DECISION_RULE", "SIGNOFF", "NOTE", "VOTE_A3", "VOTE_B6", "RECHECK"):
             current = {"kind": head, "header": "", "fields": {"text": line.split(" ", 1)[1].strip() if " " in line else ""}}
             blocks.append(current)
             field = "text"
@@ -300,6 +315,30 @@ def save_round4_answer(member, text):
     write_exact(base + ".oracle.mjs", parsed["oracle_source"])
     os.makedirs(ORACLES, exist_ok=True)
     write_exact(os.path.join(ORACLES, member + ".mjs"), parsed["oracle_source"])
+    return parsed
+
+
+def parse_recheck(text):
+    blocks = parse_blocks(text)
+    errors = []
+    decision = single_decision(blocks, "RECHECK", ("confirm", "object"), errors)
+    notes = [b["fields"].get("text", "").strip() for b in blocks if b["kind"] == "NOTE"]
+    if len(notes) > 1:
+        errors.append("NOTE may occur at most once")
+    objections = parsed_objections(blocks, errors)
+    if decision == "object" and not objections:
+        errors.append("RECHECK object needs an OBJECTION with a reproducible counterexample")
+    if decision == "confirm" and objections:
+        errors.append("RECHECK confirm cannot include OBJECTION blocks")
+    return {"usable": not errors, "errors": errors, "recheck": decision,
+            "note": notes[0] if notes else "", "objections": objections}
+
+
+def save_recheck_answer(round_number, member, text):
+    base = os.path.join(folder(round_number), member + ".recheck")
+    parsed = parse_recheck(text)
+    write_exact(base + ".txt", text)
+    write_exact(base + ".json", json.dumps(parsed, ensure_ascii=False, indent=1) + "\n")
     return parsed
 
 
@@ -478,6 +517,28 @@ def round4(member):
     return True
 
 
+def recheck_prompt(round_number, member):
+    path = os.path.join(folder(round_number), member + ".repro.md")
+    reproduction = read(path) if os.path.exists(path) else "No secretary reproduction file was supplied for this member."
+    return ("===== ROUND %d RECHECK: confirm a reproduced objection or supply a counterexample =====\n" % round_number
+            + "Member: " + member + "\n\n===== SECRETARY REPRODUCTION =====\n" + reproduction
+            + "\n\n===== OUTPUT FORMAT =====\n" + FORMAT_RECHECK)
+
+
+def recheck(round_number, member):
+    started = time.time()
+    text, status = call(member, recheck_prompt(round_number, member))
+    print("recheck %d %-9s %s %4.0fs %s" % (round_number, member, "ok" if text else "FAILED", time.time() - started, status.replace("\n", " ")[:60]), flush=True)
+    if not text:
+        return False
+    parsed = save_recheck_answer(round_number, member, text)
+    if not parsed["usable"]:
+        print("recheck %d %-9s UNUSABLE: %s" % (round_number, member, " | ".join(parsed["errors"])), flush=True)
+        return False
+    print("recheck %d %-9s decision=%s objections=%d" % (round_number, member, parsed["recheck"], len(parsed["objections"])), flush=True)
+    return True
+
+
 def digest(round_number):
     cut = lambda text, size=170: " ".join(str(text or "").split())[:size]
     for member, data in filed(round_number).items():
@@ -544,6 +605,15 @@ def main():
                              cwd=HERE, creationflags=0x00000008 | 0x00000200, close_fds=True)
             print("round %d %-9s started" % (round_number, member))
         return 0
+    if mode == "recheck":
+        round_number = int(sys.argv[2])
+        if round_number != 4:
+            print("recheck supports round 4 only", file=sys.stderr)
+            return 2
+        ok = True
+        for member in sys.argv[3:] or list(MEMBERS):
+            ok = recheck(round_number, member) and ok
+        return 0 if ok else 1
     if mode == "digest":
         digest(int(sys.argv[2]))
         return 0

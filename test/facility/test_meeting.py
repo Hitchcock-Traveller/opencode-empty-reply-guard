@@ -82,5 +82,58 @@ class Round4ParserTests(unittest.TestCase):
             self.assertEqual((round_dir / "fake.oracle.mjs").read_bytes(), (oracle_dir / "fake.mjs").read_bytes())
 
 
+RECHECK_REPLY = """RECHECK object
+NOTE The reproduction does not exercise the throwing accessor.
+OBJECTION H.1
+reason: The proposed reproduction reads type before the hook runs.
+counterexample: A throwing type accessor must be reached only inside sanitize.
+required_change: Move the first property read into the hook invocation.
+END
+"""
+
+
+class RecheckParserTests(unittest.TestCase):
+    def test_fake_recheck_reply_parses_confirmation_state_and_counterexample(self):
+        parsed = meeting.parse_recheck(RECHECK_REPLY)
+
+        self.assertTrue(parsed["usable"], parsed["errors"])
+        self.assertEqual(parsed["recheck"], "object")
+        self.assertEqual(parsed["note"], "The reproduction does not exercise the throwing accessor.")
+        self.assertEqual(parsed["objections"][0]["clause"], "H.1")
+        self.assertIn("throwing type accessor", parsed["objections"][0]["counterexample"])
+
+    def test_recheck_object_without_counterexample_is_unusable(self):
+        parsed = meeting.parse_recheck("RECHECK object\nNOTE No concrete example was supplied.\n")
+
+        self.assertFalse(parsed["usable"])
+        self.assertTrue(any("OBJECTION" in error for error in parsed["errors"]))
+
+    def test_save_recheck_answer_writes_exact_recheck_json_path(self):
+        reply = "RECHECK confirm\nNOTE The reproduction is confirmed.\n"
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round4"
+            round_dir.mkdir()
+            with patch.object(meeting, "folder", return_value=str(round_dir)):
+                parsed = meeting.save_recheck_answer(4, "fake", reply)
+
+            self.assertTrue(parsed["usable"], parsed["errors"])
+            saved = json.loads((round_dir / "fake.recheck.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["recheck"], "confirm")
+            self.assertEqual(saved["note"], "The reproduction is confirmed.")
+            self.assertEqual(saved["objections"], [])
+            self.assertEqual((round_dir / "fake.recheck.txt").read_text(encoding="utf-8"), reply)
+
+    def test_recheck_prompt_attaches_existing_member_reproduction(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round4"
+            round_dir.mkdir()
+            (round_dir / "fake.repro.md").write_text("REPRODUCED: exact counterexample\n", encoding="utf-8")
+            with patch.object(meeting, "folder", return_value=str(round_dir)):
+                prompt = meeting.recheck_prompt(4, "fake")
+
+            self.assertIn("REPRODUCED: exact counterexample", prompt)
+            self.assertIn("RECHECK confirm | object", prompt)
+
+
 if __name__ == "__main__":
     unittest.main()
