@@ -591,7 +591,8 @@ class MiniMaxChunkFlowTests(unittest.TestCase):
             replies += [("SIGNOFF approve\n", "stop=end_turn"), (ROUND5_B1_REPLY, "stop=end_turn"),
                         (ROUND5_B2_REPLY, "stop=end_turn"), (ROUND5_B3_REPLY, "stop=end_turn")]
 
-            usable, prompts = self.run_round(replies, spec_dir, round_dir, oracle_dir)
+            with patch.object(meeting, "MINIMAX_ASK_IMPLEMENTATION", True):
+                usable, prompts = self.run_round(replies, spec_dir, round_dir, oracle_dir)
 
             self.assertTrue(usable)
             self.assertEqual(len(prompts), 9)
@@ -610,6 +611,41 @@ class MiniMaxChunkFlowTests(unittest.TestCase):
                 self.assertEqual(path.read_text(encoding="utf-8"), chunk)
             self.assertEqual((round_dir / "minimax.split-a-signoff.txt").read_text(encoding="utf-8"),
                              "SIGNOFF approve\n")
+
+            with patch.object(meeting, "MINIMAX_ASK_IMPLEMENTATION", True):
+                cached_usable, cached_prompts = self.run_round([], spec_dir, round_dir, oracle_dir)
+            self.assertTrue(cached_usable)
+            self.assertEqual(cached_prompts, [])
+
+    def test_minimax_decision_only_is_usable_and_digest_says_reference_not_required(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            spec_dir, round_dir, oracle_dir = self.make_directories(temporary)
+            chunks = [round6_chunk_reply(1, 3), round6_chunk_reply(4, 6),
+                      round6_chunk_reply(7, 9), round6_chunk_reply(10, 11)]
+            replies = [("I6 1 confirm\nEND\n", "stop=end_turn")]
+            replies += [(text, "stop=end_turn") for text in chunks]
+            replies += [("SIGNOFF approve\n", "stop=end_turn"), (ROUND5_B1_REPLY, "stop=end_turn"),
+                        (ROUND5_B2_REPLY, "stop=end_turn"), (ROUND5_B3_REPLY, "stop=end_turn")]
+
+            usable, prompts = self.run_round(replies, spec_dir, round_dir, oracle_dir)
+
+            self.assertTrue(usable)
+            self.assertEqual(len(prompts), 6)
+            self.assertFalse(any(" SPLIT B" in prompt for prompt in prompts))
+            parsed = json.loads((round_dir / "minimax.parse.json").read_text(encoding="utf-8"))
+            self.assertTrue(parsed["usable"], parsed["errors"])
+            self.assertEqual(parsed["signoff"], "approve")
+            self.assertIsNone(parsed["oracle_filename"])
+            self.assertEqual([vote["item"] for vote in parsed["votes"]], list(range(1, 12)))
+            for name in ("minimax.signoff.txt", "minimax.j6.json", "minimax.objections.json"):
+                self.assertTrue((round_dir / name).is_file(), name)
+            for part in ("b1", "b2", "b3"):
+                self.assertFalse((round_dir / ("minimax.split-" + part + ".txt")).exists())
+            self.assertFalse((round_dir / "minimax.index.mjs").exists())
+
+            digest = self.digest_output(spec_dir, round_dir, 6)
+            self.assertIn("signoff: approve | 参照实现：未要求", digest)
+            self.assertIn("J6.11 confirm", digest)
 
             cached_usable, cached_prompts = self.run_round([], spec_dir, round_dir, oracle_dir)
             self.assertTrue(cached_usable)
@@ -637,12 +673,11 @@ class MiniMaxChunkFlowTests(unittest.TestCase):
             remaining = [(round6_chunk_reply(4, 6), "stop=end_turn"),
                          (round6_chunk_reply(7, 9), "stop=end_turn"),
                          (round6_chunk_reply(10, 11), "stop=end_turn"),
-                         ("SIGNOFF approve\n", "stop=end_turn"), (ROUND5_B1_REPLY, "stop=end_turn"),
-                         (ROUND5_B2_REPLY, "stop=end_turn"), (ROUND5_B3_REPLY, "stop=end_turn")]
+                         ("SIGNOFF approve\n", "stop=end_turn")]
             rerun_usable, rerun_prompts = self.run_round(remaining, spec_dir, round_dir, oracle_dir)
 
             self.assertTrue(rerun_usable)
-            self.assertEqual(len(rerun_prompts), 7)
+            self.assertEqual(len(rerun_prompts), 4)
             self.assertIn("J6 4 confirm | object", rerun_prompts[0])
             self.assertNotIn("J6 1 confirm | object", rerun_prompts[0])
             parsed = json.loads((round_dir / "minimax.parse.json").read_text(encoding="utf-8"))
@@ -665,13 +700,12 @@ class MiniMaxChunkFlowTests(unittest.TestCase):
                               signing_chunk_reply("K", 7, 9), signing_chunk_reply("K", 10, 11)]
             replies = [(text, "stop=end_turn") for _letter, _index, text in earlier_chunks]
             replies += [(text, "stop=end_turn") for text in current_chunks]
-            replies += [("SIGNOFF approve\n", "stop=end_turn"), (ROUND5_B1_REPLY, "stop=end_turn"),
-                        (ROUND5_B2_REPLY, "stop=end_turn"), (ROUND5_B3_REPLY, "stop=end_turn")]
+            replies += [("SIGNOFF approve\n", "stop=end_turn")]
 
             usable, prompts = self.run_round(replies, spec_dir, round_dir, oracle_dir, round_number=7)
 
             self.assertTrue(usable)
-            self.assertEqual(len(prompts), 15)
+            self.assertEqual(len(prompts), 12)
             request_ranges = [("I", 1, 3), ("I", 4, 4),
                               ("J", 1, 3), ("J", 4, 6), ("J", 7, 9), ("J", 10, 12), ("J", 13, 15),
                               ("K", 1, 3), ("K", 4, 6), ("K", 7, 9), ("K", 10, 11)]
@@ -729,9 +763,6 @@ class MiniMaxChunkFlowTests(unittest.TestCase):
                 (signing_chunk_reply("K", 7, 9), "stop=end_turn"),
                 (signing_chunk_reply("K", 10, 11), "stop=end_turn"),
                 ("SIGNOFF approve\n", "stop=end_turn"),
-                (ROUND5_B1_REPLY, "stop=end_turn"),
-                (ROUND5_B2_REPLY, "stop=end_turn"),
-                (ROUND5_B3_REPLY, "stop=end_turn"),
             ]
 
             with patch("sys.stdout", new_callable=io.StringIO) as logged:
@@ -740,7 +771,7 @@ class MiniMaxChunkFlowTests(unittest.TestCase):
             self.assertTrue(usable)
             self.assertIn("earlier-J6-chunk-2 MISSING", logged.getvalue())
             self.assertIn("missing earlier ballot J6 chunk 2", logged.getvalue())
-            self.assertEqual(len(prompts), 15)
+            self.assertEqual(len(prompts), 12)
             self.assertIn("vote on K.6 items 1 through 3", prompts[7])
             signoff_prompt = prompts[11]
             self.assertIn("SIGNOFF approve | object", signoff_prompt)

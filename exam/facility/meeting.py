@@ -28,6 +28,7 @@ ask = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ask)
 MEMBERS = {"kimi": "kimi-k3.1-pro-highspeed", "deepseek": "deepseek-v4-pro", "minimax": "minimax-m4-chunked"}
 MINIMAX_DECISION_CHUNK_SIZE = 3
+MINIMAX_ASK_IMPLEMENTATION = False
 MINIMAX_EARLIER_BALLOT_SECTIONS = ("I", "J")
 MINIMAX_IMPLEMENTATION_SECTIONS = {
     "b1": ("A", "H.1", "I.1"),
@@ -504,7 +505,7 @@ def save_round4_answer(member, text):
     return parsed
 
 
-def parse_round5(text):
+def parse_round5(text, require_implementation=True):
     blocks = parse_blocks(text)
     errors = []
     signoff = single_decision(blocks, "SIGNOFF", ("approve", "object"), errors)
@@ -530,35 +531,36 @@ def parse_round5(text):
     if signoff == "approve" and objections:
         errors.append("SIGNOFF approve cannot include OBJECTION blocks")
     oracle_filename, oracle_source = fenced_oracle(text)
-    if oracle_filename is None:
+    if require_implementation and oracle_filename is None:
         errors.append("reference implementation needs exactly one filename line followed by one js fence")
     return {"usable": not errors, "errors": errors, "signoff": signoff, "i6": i6,
             "objections": objections, "oracle_filename": oracle_filename, "oracle_source": oracle_source}
 
 
-def save_round5_answer(member, text):
+def save_round5_answer(member, text, require_implementation=True):
     base = os.path.join(folder(5), member)
     save_answer(5, member, "", text)
-    parsed = parse_round5(text)
+    parsed = parse_round5(text, require_implementation)
     write_exact(base + ".parse.json", json.dumps(parsed, ensure_ascii=False, indent=1) + "\n")
     if not parsed["usable"]:
         return parsed
     write_exact(base + ".signoff.txt", parsed["signoff"] + "\n")
     write_exact(base + ".i6.json", json.dumps(parsed["i6"], ensure_ascii=False, indent=1) + "\n")
     write_exact(base + ".objections.json", json.dumps(parsed["objections"], ensure_ascii=False, indent=1) + "\n")
-    write_exact(base + ".index.mjs", parsed["oracle_source"])
-    os.makedirs(ORACLES, exist_ok=True)
-    oracle_path = os.path.join(ORACLES, member + ".mjs")
-    archive_path = os.path.join(ORACLES, "round4", member + ".mjs")
-    if os.path.exists(oracle_path) and not os.path.exists(archive_path):
-        os.makedirs(os.path.dirname(archive_path), exist_ok=True)
-        shutil.copyfile(oracle_path, archive_path)
+    if parsed["oracle_source"] is not None:
+        write_exact(base + ".index.mjs", parsed["oracle_source"])
+        os.makedirs(ORACLES, exist_ok=True)
+        oracle_path = os.path.join(ORACLES, member + ".mjs")
+        archive_path = os.path.join(ORACLES, "round4", member + ".mjs")
+        if os.path.exists(oracle_path) and not os.path.exists(archive_path):
+            os.makedirs(os.path.dirname(archive_path), exist_ok=True)
+            shutil.copyfile(oracle_path, archive_path)
     return parsed
 
 
-def parse_signing_answer(round_number, text):
+def parse_signing_answer(round_number, text, require_implementation=True):
     if round_number == 5:
-        return parse_round5(text)
+        return parse_round5(text, require_implementation)
     letter, count = signing_ballot(round_number)
     kind = letter + "6"
     blocks = parse_blocks(text)
@@ -586,7 +588,7 @@ def parse_signing_answer(round_number, text):
     if signoff == "approve" and objections:
         errors.append("SIGNOFF approve cannot include OBJECTION blocks")
     oracle_filename, oracle_source = fenced_oracle(text)
-    if oracle_filename is None:
+    if require_implementation and oracle_filename is None:
         errors.append("reference implementation needs exactly one filename line followed by one js fence")
     return {"usable": not errors, "errors": errors, "signoff": signoff, "vote_kind": kind, "votes": votes,
             "objections": objections, "oracle_filename": oracle_filename, "oracle_source": oracle_source}
@@ -596,12 +598,12 @@ def decision_errors(parsed):
     return [error for error in parsed["errors"] if not error.startswith("reference implementation")]
 
 
-def save_signing_answer(round_number, member, text):
+def save_signing_answer(round_number, member, text, require_implementation=True):
     if round_number == 5:
-        return save_round5_answer(member, text)
+        return save_round5_answer(member, text, require_implementation)
     base = os.path.join(folder(round_number), member)
     save_answer(round_number, member, "", text)
-    parsed = parse_signing_answer(round_number, text)
+    parsed = parse_signing_answer(round_number, text, require_implementation)
     write_exact(base + ".parse.json", json.dumps(parsed, ensure_ascii=False, indent=1) + "\n")
     if not parsed["usable"]:
         return parsed
@@ -609,13 +611,14 @@ def save_signing_answer(round_number, member, text):
     write_exact(base + "." + parsed["vote_kind"].lower() + ".json",
                 json.dumps(parsed["votes"], ensure_ascii=False, indent=1) + "\n")
     write_exact(base + ".objections.json", json.dumps(parsed["objections"], ensure_ascii=False, indent=1) + "\n")
-    write_exact(base + ".index.mjs", parsed["oracle_source"])
-    os.makedirs(ORACLES, exist_ok=True)
-    oracle_path = os.path.join(ORACLES, member + ".mjs")
-    archive_path = os.path.join(ORACLES, "round%d" % (round_number - 1), member + ".mjs")
-    if os.path.exists(oracle_path) and not os.path.exists(archive_path):
-        os.makedirs(os.path.dirname(archive_path), exist_ok=True)
-        shutil.copyfile(oracle_path, archive_path)
+    if parsed["oracle_source"] is not None:
+        write_exact(base + ".index.mjs", parsed["oracle_source"])
+        os.makedirs(ORACLES, exist_ok=True)
+        oracle_path = os.path.join(ORACLES, member + ".mjs")
+        archive_path = os.path.join(ORACLES, "round%d" % (round_number - 1), member + ".mjs")
+        if os.path.exists(oracle_path) and not os.path.exists(archive_path):
+            os.makedirs(os.path.dirname(archive_path), exist_ok=True)
+            shutil.copyfile(oracle_path, archive_path)
     return parsed
 
 
@@ -1310,9 +1313,11 @@ def minimax_signing_decision(round_number):
 
 
 def signing_round(round_number, member):
+    require_implementation = member != "minimax" or MINIMAX_ASK_IMPLEMENTATION
     answers = {}
     fragments = []
-    for part in ("a", "b1", "b2", "b3"):
+    parts = ("a", "b1", "b2", "b3") if require_implementation else ("a",)
+    for part in parts:
         path = os.path.join(folder(round_number), member + ".split-" + part + ".txt")
         cached = read(path) if os.path.exists(path) else ""
         started = time.time()
@@ -1347,20 +1352,21 @@ def signing_round(round_number, member):
         reference = "index.mjs\n```js\n" + oracle_index_source(fragments[2]) + "```\n"
     decision = answers.get("a", "")
     combined = decision + ("\n" if decision and not decision.endswith("\n") else "") + reference
-    parsed = save_signing_answer(round_number, member, combined)
+    parsed = save_signing_answer(round_number, member, combined, require_implementation)
     if not parsed["usable"]:
         print("round %d %-9s split UNUSABLE: %s" % (round_number, member, " | ".join(parsed["errors"])), flush=True)
         return False
-    assembly = assemble_oracle(round_number, member)
-    parsed["assembly"] = assembly
-    if not assembly["usable"]:
-        parsed["usable"] = False
-        parsed["errors"].extend(assembly["errors"])
-    write_exact(os.path.join(folder(round_number), member + ".parse.json"),
-                json.dumps(parsed, ensure_ascii=False, indent=1) + "\n")
-    if not parsed["usable"]:
-        print("round %d %-9s assembly UNUSABLE: %s" % (round_number, member, " | ".join(parsed["errors"])), flush=True)
-        return False
+    if require_implementation:
+        assembly = assemble_oracle(round_number, member)
+        parsed["assembly"] = assembly
+        if not assembly["usable"]:
+            parsed["usable"] = False
+            parsed["errors"].extend(assembly["errors"])
+        write_exact(os.path.join(folder(round_number), member + ".parse.json"),
+                    json.dumps(parsed, ensure_ascii=False, indent=1) + "\n")
+        if not parsed["usable"]:
+            print("round %d %-9s assembly UNUSABLE: %s" % (round_number, member, " | ".join(parsed["errors"])), flush=True)
+            return False
     vote_kind = "i6" if round_number == 5 else parsed["vote_kind"].lower()
     votes = parsed["i6"] if round_number == 5 else parsed["votes"]
     print("round %d %-9s split signoff=%s %s=%d objections=%d oracle=%s" %
@@ -1461,7 +1467,10 @@ def digest(round_number):
             if not parsed.get("usable"):
                 print("  UNUSABLE: %s" % cut(" | ".join(parsed.get("errors", [])), 500))
                 continue
-            print("  signoff: %s | oracle: %s" % (parsed["signoff"], parsed["oracle_filename"]))
+            if member == "minimax" and not MINIMAX_ASK_IMPLEMENTATION:
+                print("  signoff: %s | 参照实现：未要求" % parsed["signoff"])
+            else:
+                print("  signoff: %s | oracle: %s" % (parsed["signoff"], parsed["oracle_filename"]))
             for entry in parsed["i6"]:
                 print("  I6.%d %s%s" % (entry["item"], entry["decision"],
                                         (": " + cut(entry["reason"], 220)) if entry["reason"] else ""))
@@ -1478,7 +1487,10 @@ def digest(round_number):
             if not parsed.get("usable"):
                 print("  UNUSABLE: %s" % cut(" | ".join(parsed.get("errors", [])), 500))
                 continue
-            print("  signoff: %s | oracle: %s" % (parsed["signoff"], parsed["oracle_filename"]))
+            if member == "minimax" and not MINIMAX_ASK_IMPLEMENTATION:
+                print("  signoff: %s | 参照实现：未要求" % parsed["signoff"])
+            else:
+                print("  signoff: %s | oracle: %s" % (parsed["signoff"], parsed["oracle_filename"]))
             for entry in parsed["votes"]:
                 print("  %s.%d %s%s" % (parsed["vote_kind"], entry["item"], entry["decision"],
                                         (": " + cut(entry["reason"], 220)) if entry["reason"] else ""))
