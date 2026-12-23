@@ -1591,12 +1591,18 @@ def main():
     if mode == "digest":
         digest(int(sys.argv[2]))
         return 0
-    for round_number in (1, 2, 3, 4, 5):
-        if os.path.isdir(folder(round_number)):
-            for name in sorted(os.listdir(folder(round_number))):
-                if name.endswith(".log"):
+    rounds = os.path.join(HERE, "rounds")
+    if os.path.isdir(rounds):
+        directories = [name for name in os.listdir(rounds)
+                       if re.fullmatch(r"round[1-9][0-9]*", name) and os.path.isdir(os.path.join(rounds, name))]
+        for directory in sorted(directories, key=lambda name: int(name[5:])):
+            round_number = int(directory[5:])
+            round_path = os.path.join(rounds, directory)
+            for name in sorted(os.listdir(round_path)):
+                path = os.path.join(round_path, name)
+                if name.endswith(".log") and os.path.isfile(path):
                     print("--- round %d %s ---" % (round_number, name[:-4]))
-                    print(read(os.path.join(folder(round_number), name)).strip()[-1200:])
+                    print(read(path).strip()[-1200:])
     return 0
 
 

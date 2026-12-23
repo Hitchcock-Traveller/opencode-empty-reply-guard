@@ -1028,5 +1028,26 @@ class RecheckParserTests(unittest.TestCase):
             self.assertIn("RECHECK confirm | object", prompt)
 
 
+class StatusTests(unittest.TestCase):
+    def test_status_prints_logs_from_rounds_after_five(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            rounds = Path(temporary) / "rounds"
+            (rounds / "round1").mkdir(parents=True)
+            (rounds / "round7").mkdir()
+            (rounds / "round1" / "kimi.log").write_text("round one tail\n", encoding="utf-8")
+            (rounds / "round7" / "minimax.log").write_text("ROUND_SEVEN_TAIL\n", encoding="utf-8")
+            (rounds / "round7" / "notes.txt").write_text("NOT_A_LOG\n", encoding="utf-8")
+            with patch.object(meeting, "HERE", temporary), patch.object(
+                    sys, "argv", ["meeting.py", "status"]), patch(
+                    "sys.stdout", new_callable=io.StringIO) as output:
+                result = meeting.main()
+
+        self.assertEqual(result, 0)
+        self.assertIn("round one tail", output.getvalue())
+        self.assertIn("--- round 7 minimax ---", output.getvalue())
+        self.assertIn("ROUND_SEVEN_TAIL", output.getvalue())
+        self.assertNotIn("NOT_A_LOG", output.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
