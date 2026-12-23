@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 import importlib.util
+import io
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -43,6 +45,57 @@ ROUND4_CLASSIFICATION_SOURCE = "function classifyMessage(message) {\n  return { 
 ROUND4_CLASSIFICATION_REPLY = "classify.mjs\n```js\n" + ROUND4_CLASSIFICATION_SOURCE + "```\n"
 ROUND4_MAIN_REPLY = "sanitize.mjs\n```js\n" + ORACLE_SOURCE + "```\n"
 ROUND4_COMBINED_REFERENCE = ("fake.mjs\n```js\n" + ROUND4_CLASSIFICATION_SOURCE + ORACLE_SOURCE + "```\n")
+
+ROUND5_DECISION_REPLY = """SIGNOFF object
+I6 1 confirm
+END
+I6 2 object
+reason: The invalid-paper channel needs an explicit example.
+END
+I6 3 confirm
+END
+I6 4 confirm
+END
+OBJECTION I.2
+reason: The reporting channel needs a reproducible boundary case.
+counterexample: An ordinary array changes index two before splice throws.
+required_change: Retain the invalid-paper result and name that array.
+END
+"""
+ROUND5_B1_SOURCE = """function classifyBlank(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    if (value[index] !== ' ') return false;
+  }
+  return true;
+}
+function classifyMessage(message) {
+  return { action: 'keep', blank: classifyBlank('') };
+}
+"""
+ROUND5_B2_SOURCE = """export const nonAtomicFailures = [];
+function sanitizeApplyDecision(messages, index, decision) {
+  if (decision.action === 'remove') {
+    messages.splice(index, 1);
+    return true;
+  }
+  return false;
+}
+"""
+ROUND5_B3_SOURCE = """export default function sanitize(messages) {
+  nonAtomicFailures.length = 0;
+  for (let index = 0; index < messages.length;) {
+    const decision = classifyMessage(messages[index]);
+    if (decision && sanitizeApplyDecision(messages, index, decision)) continue;
+    index += 1;
+  }
+  return messages;
+}
+"""
+ROUND5_B1_REPLY = "classify.mjs\n```js\n" + ROUND5_B1_SOURCE + "```\n"
+ROUND5_B2_REPLY = "rewrite.mjs\n```js\n" + ROUND5_B2_SOURCE + "```\n"
+ROUND5_B3_REPLY = "sanitize.mjs\n```js\n" + ROUND5_B3_SOURCE + "```\n"
+ROUND5_MODULE_SOURCE = ROUND5_B1_SOURCE + ROUND5_B2_SOURCE + ROUND5_B3_SOURCE
+ROUND5_COMBINED_REPLY = ROUND5_DECISION_REPLY + "fake.mjs\n```js\n" + ROUND5_MODULE_SOURCE + "```\n"
 
 
 class Round4ParserTests(unittest.TestCase):
@@ -169,6 +222,119 @@ class Round4SplitTests(unittest.TestCase):
             self.assertEqual((round_dir / "fake.split-b2.txt").read_text(encoding="utf-8"), ROUND4_MAIN_REPLY)
             self.assertEqual((oracle_dir / "fake.mjs").read_text(encoding="utf-8"),
                              ROUND4_CLASSIFICATION_SOURCE + ORACLE_SOURCE)
+
+
+class Round5FlowTests(unittest.TestCase):
+    def run_round5(self, replies, round_dir, oracle_dir):
+        prompts = []
+
+        def fake_call(_member, prompt):
+            text, status = replies[len(prompts)]
+            prompts.append(prompt)
+            return text, status
+
+        with patch.object(meeting, "call", side_effect=fake_call), patch.object(
+                meeting, "folder", return_value=str(round_dir)), patch.object(meeting, "ORACLES", str(oracle_dir)):
+            usable = meeting.round5("fake")
+        return usable, prompts
+
+    def test_decision_and_three_fragments_produce_complete_module_and_artifacts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round5"
+            oracle_dir = Path(temporary) / "oracles"
+            round_dir.mkdir()
+            oracle_dir.mkdir()
+            old_oracle = b"// round four oracle\n"
+            (oracle_dir / "fake.mjs").write_bytes(old_oracle)
+            replies = [(ROUND5_DECISION_REPLY, "stop=end_turn"), (ROUND5_B1_REPLY, "stop=end_turn"),
+                       (ROUND5_B2_REPLY, "stop=end_turn"), (ROUND5_B3_REPLY, "stop=end_turn")]
+
+            usable, prompts = self.run_round5(replies, round_dir, oracle_dir)
+
+            self.assertTrue(usable)
+            self.assertEqual(len(prompts), 4)
+            self.assertIn("SIGNOFF approve | object", prompts[0])
+            self.assertIn("I6 4 confirm | object", prompts[0])
+            self.assertIn("Do not write a reference implementation", prompts[0])
+            self.assertIn("60 lines", prompts[1])
+            self.assertIn(ROUND5_B1_REPLY, prompts[2])
+            self.assertIn(ROUND5_B1_REPLY, prompts[3])
+            self.assertIn(ROUND5_B2_REPLY, prompts[3])
+            for prompt in prompts:
+                self.assertIn("### I.6 Points the secretariat decided", prompt)
+            for name in ("fake.txt", "fake.json", "fake.parse.json", "fake.signoff.txt", "fake.i6.json",
+                         "fake.objections.json", "fake.oracle.mjs", "fake.split-a.txt", "fake.split-a.json",
+                         "fake.split-b1.txt", "fake.split-b1.json", "fake.split-b2.txt", "fake.split-b2.json",
+                         "fake.split-b3.txt", "fake.split-b3.json"):
+                self.assertTrue((round_dir / name).is_file(), name)
+            parsed = json.loads((round_dir / "fake.parse.json").read_text(encoding="utf-8"))
+            self.assertTrue(parsed["usable"], parsed["errors"])
+            self.assertEqual(parsed["signoff"], "object")
+            self.assertEqual(len(parsed["i6"]), 4)
+            self.assertEqual(parsed["i6"][1]["decision"], "object")
+            self.assertEqual(parsed["i6"][1]["reason"], "The invalid-paper channel needs an explicit example.")
+            self.assertEqual(len(parsed["objections"]), 1)
+            self.assertEqual((round_dir / "fake.oracle.mjs").read_bytes(), ROUND5_MODULE_SOURCE.encode("utf-8"))
+            self.assertEqual((oracle_dir / "fake.mjs").read_bytes(), ROUND5_MODULE_SOURCE.encode("utf-8"))
+            self.assertEqual((oracle_dir / "round4" / "fake.mjs").read_bytes(), old_oracle)
+            checked = subprocess.run(["node", "--check", str(round_dir / "fake.oracle.mjs")],
+                                     capture_output=True, text=True, check=False)
+            self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+
+    def test_missing_b2_is_unusable_and_does_not_replace_or_archive_oracle(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round5"
+            oracle_dir = Path(temporary) / "oracles"
+            round_dir.mkdir()
+            oracle_dir.mkdir()
+            old_oracle = b"// keep the round four oracle\n"
+            (oracle_dir / "fake.mjs").write_bytes(old_oracle)
+            replies = [(ROUND5_DECISION_REPLY, "stop=end_turn"), (ROUND5_B1_REPLY, "stop=end_turn"),
+                       ("", "EMPTY content (stop=max_tokens)"), (ROUND5_B3_REPLY, "stop=end_turn")]
+
+            usable, prompts = self.run_round5(replies, round_dir, oracle_dir)
+
+            self.assertFalse(usable)
+            self.assertEqual(len(prompts), 3)
+            parsed = json.loads((round_dir / "fake.parse.json").read_text(encoding="utf-8"))
+            self.assertFalse(parsed["usable"])
+            self.assertTrue(any("reference implementation" in error for error in parsed["errors"]))
+            self.assertEqual((round_dir / "fake.split-b2.txt").read_text(encoding="utf-8"), "")
+            self.assertFalse((round_dir / "fake.split-b3.txt").exists())
+            self.assertFalse((round_dir / "fake.oracle.mjs").exists())
+            self.assertFalse((round_dir / "fake.signoff.txt").exists())
+            self.assertEqual((oracle_dir / "fake.mjs").read_bytes(), old_oracle)
+            self.assertFalse((oracle_dir / "round4" / "fake.mjs").exists())
+
+
+class Round5ParserTests(unittest.TestCase):
+    def test_duplicate_and_contradictory_decisions_are_unusable(self):
+        duplicate = ROUND5_COMBINED_REPLY.replace(
+            "OBJECTION I.2", "I6 4 confirm\nEND\nOBJECTION I.2", 1)
+        contradictory = ROUND5_COMBINED_REPLY.replace("SIGNOFF object", "SIGNOFF approve", 1)
+        confirm_with_reason = ROUND5_COMBINED_REPLY.replace(
+            "I6 1 confirm\nEND", "I6 1 confirm\nreason: Contradictory explanation.\nEND", 1)
+
+        for reply in (duplicate, contradictory, confirm_with_reason):
+            with self.subTest(reply=reply[:80]):
+                self.assertFalse(meeting.parse_round5(reply)["usable"])
+
+    def test_digest_round5_reports_signoff_i6_objections_and_oracle(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round5"
+            oracle_dir = Path(temporary) / "oracles"
+            round_dir.mkdir()
+            with patch.object(meeting, "folder", return_value=str(round_dir)), patch.object(
+                    meeting, "ORACLES", str(oracle_dir)):
+                meeting.save_round5_answer("fake", ROUND5_COMBINED_REPLY)
+                with patch("sys.stdout", new_callable=io.StringIO) as output:
+                    meeting.digest(5)
+
+            digest = output.getvalue()
+            self.assertIn("signoff: object", digest)
+            self.assertIn("I6.2 object", digest)
+            self.assertIn("oracle: fake.mjs", digest)
+            self.assertIn("[objection] I.2", digest)
 
 
 RECHECK_REPLY = """RECHECK object
