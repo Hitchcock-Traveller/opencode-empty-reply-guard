@@ -51,12 +51,26 @@ def rm_tree(path):
         return False
 
 
+TEST_SESSION_ID_PREFIX = "ses_guardtest"
+
+
 def real_sessions():
+    """Count only sessions this test itself could have left in the real DB: directory inside SCRATCH_PARENT
+    (where run_variant puts every variant's project dir), or an id carrying TEST_SESSION_ID_PREFIX.
+    Sessions created by other open opencode windows are ignored so concurrent activity cannot cause false alarms,
+    while a leaked session of this test still changes the count and fails real_sessions_unchanged."""
     con = sqlite3.connect("file:" + REAL_DB.replace("\\", "/") + "?mode=ro", uri=True, timeout=30)
     try:
-        return con.execute("select count(*) from session").fetchone()[0]
+        rows = con.execute("select id, directory from session").fetchall()
     finally:
         con.close()
+    scratch_prefix = os.path.normcase(os.path.normpath(SCRATCH_PARENT)) + os.sep
+    count = 0
+    for sid, directory in rows:
+        norm_dir = os.path.normcase(os.path.normpath(directory)) if directory else ""
+        if (norm_dir and norm_dir.startswith(scratch_prefix)) or (isinstance(sid, str) and sid.startswith(TEST_SESSION_ID_PREFIX)):
+            count += 1
+    return count
 
 
 def run_variant(exe, variant):
