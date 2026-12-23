@@ -37,6 +37,8 @@ fake.mjs
 ```js
 """ + ORACLE_SOURCE + """```
 """
+ROUND4_DECISION_REPLY = ROUND4_REPLY[:ROUND4_REPLY.index("fake.mjs")]
+ROUND4_REFERENCE_REPLY = ROUND4_REPLY[ROUND4_REPLY.index("fake.mjs"):]
 
 
 class Round4ParserTests(unittest.TestCase):
@@ -80,6 +82,66 @@ class Round4ParserTests(unittest.TestCase):
             self.assertEqual((round_dir / "fake.oracle.mjs").read_bytes(), ORACLE_SOURCE.encode("utf-8"))
             self.assertEqual((oracle_dir / "fake.mjs").read_bytes(), ORACLE_SOURCE.encode("utf-8"))
             self.assertEqual((round_dir / "fake.oracle.mjs").read_bytes(), (oracle_dir / "fake.mjs").read_bytes())
+
+
+class Round4SplitTests(unittest.TestCase):
+    def run_split(self, replies, round_dir, oracle_dir):
+        prompts = []
+
+        def fake_call(_member, prompt):
+            text, status = replies[len(prompts)]
+            prompts.append(prompt)
+            return text, status
+
+        with patch.object(meeting, "call", side_effect=fake_call), patch.object(
+                meeting, "folder", return_value=str(round_dir)), patch.object(meeting, "ORACLES", str(oracle_dir)):
+            usable = meeting.round4_split("fake")
+        return usable, prompts
+
+    def test_decision_and_reference_replies_produce_all_round4_artifacts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round4"
+            oracle_dir = Path(temporary) / "oracles"
+            round_dir.mkdir()
+            replies = [(ROUND4_DECISION_REPLY, "stop=end_turn"), (ROUND4_REFERENCE_REPLY, "stop=end_turn")]
+
+            usable, prompts = self.run_split(replies, round_dir, oracle_dir)
+
+            self.assertTrue(usable)
+            self.assertEqual(len(prompts), 2)
+            self.assertNotIn("```js", prompts[0])
+            self.assertIn("150", prompts[1])
+            for name in ("fake.txt", "fake.json", "fake.parse.json", "fake.signoff.txt", "fake.vote_b6.txt",
+                         "fake.h11.json", "fake.objections.json", "fake.oracle.mjs", "fake.split-a.txt",
+                         "fake.split-b.txt"):
+                self.assertTrue((round_dir / name).is_file(), name)
+            self.assertTrue((oracle_dir / "fake.mjs").is_file())
+            self.assertEqual((round_dir / "fake.split-a.txt").read_text(encoding="utf-8"), ROUND4_DECISION_REPLY)
+            self.assertEqual((round_dir / "fake.split-b.txt").read_text(encoding="utf-8"), ROUND4_REFERENCE_REPLY)
+            parsed = json.loads((round_dir / "fake.parse.json").read_text(encoding="utf-8"))
+            self.assertTrue(parsed["usable"], parsed["errors"])
+            self.assertEqual(parsed["signoff"], "object")
+            self.assertEqual(parsed["vote_b6"], "adopt")
+            self.assertEqual(len(parsed["h11"]), 6)
+            self.assertEqual(len(parsed["objections"]), 1)
+            self.assertEqual((oracle_dir / "fake.mjs").read_bytes(), ORACLE_SOURCE.encode("utf-8"))
+
+    def test_reference_reply_without_implementation_is_unusable(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round4"
+            oracle_dir = Path(temporary) / "oracles"
+            round_dir.mkdir()
+            replies = [(ROUND4_DECISION_REPLY, "stop=end_turn"), ("No implementation returned.\n", "stop=end_turn")]
+
+            usable, _prompts = self.run_split(replies, round_dir, oracle_dir)
+
+            self.assertFalse(usable)
+            parsed = json.loads((round_dir / "fake.parse.json").read_text(encoding="utf-8"))
+            self.assertFalse(parsed["usable"])
+            self.assertTrue(any("reference implementation" in error for error in parsed["errors"]))
+            self.assertFalse((round_dir / "fake.oracle.mjs").exists())
+            self.assertFalse((oracle_dir / "fake.mjs").exists())
+            self.assertEqual((round_dir / "fake.split-b.txt").read_text(encoding="utf-8"), "No implementation returned.\n")
 
 
 RECHECK_REPLY = """RECHECK object

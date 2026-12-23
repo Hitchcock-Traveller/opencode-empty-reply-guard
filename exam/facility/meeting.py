@@ -2,7 +2,7 @@
 """Run the facility meeting (see meeting_brief.md): the board that specifies and reviews the judging chain.
 
   python exam/facility/meeting.py detach <1|2|3|4> [kimi deepseek minimax]   one detached process per member
-  python exam/facility/meeting.py round <1|2|3|4> <member>             one member, in the foreground
+  python exam/facility/meeting.py round <1|2|3|4> <member> [split]    one member, in the foreground
   python exam/facility/meeting.py status                             logs of the members
   python exam/facility/meeting.py digest <1|2|3|4>                     compact list of what each member filed
   python exam/facility/meeting.py recheck 4 [kimi deepseek minimax]    confirm reproduced objections, foreground
@@ -168,6 +168,50 @@ Vote on H.11 items 1 through 6 exactly once each. Derive the implementation only
 Its default export must be sanitize(messages), mutate and return the same messages array, and never throw.
 Do not read or consult any plugin source or existing reference implementation. The fenced JavaScript is the only
 fenced code block in the answer. An incomplete or ambiguous answer is unusable and will not be repaired."""
+
+FORMAT_ROUND4_SPLIT_A = """Answer in line-based blocks, not JSON. Do the decision tasks only:
+
+SIGNOFF approve | object
+VOTE_B6 adopt | reject                 vote on the H.7 B6 amendment
+H11 1 confirm | object
+reason: required for object; omit for confirm
+END
+H11 2 confirm | object
+reason: required for object; omit for confirm
+END
+H11 3 confirm | object
+reason: required for object; omit for confirm
+END
+H11 4 confirm | object
+reason: required for object; omit for confirm
+END
+H11 5 confirm | object
+reason: required for object; omit for confirm
+END
+H11 6 confirm | object
+reason: required for object; omit for confirm
+END
+OBJECTION <clause id>                  required when SIGNOFF is object; one block per objection
+reason: at most 60 words
+counterexample: a concrete reproducible input and the wrong result it exposes
+required_change: the precise change
+END
+
+Vote on H.11 items 1 through 6 exactly once each. Do not write a reference implementation, filename line, or code
+fence. An incomplete or ambiguous answer is unusable and will not be repaired."""
+
+FORMAT_ROUND4_SPLIT_B = """Answer with exactly one independent ES-module contract reference implementation:
+
+<filename>.mjs                         basename only; this line must immediately precede the fence
+```js
+// implementation only
+```
+
+Derive the implementation only from A1-A7 as amended by H, with the interface required by H.5: its default export
+must be sanitize(messages), mutate and return the same messages array, and never throw. Keep the complete source
+within 150 lines. Do not explain it. Do not include SIGNOFF, VOTE_B6, H11, or OBJECTION blocks. Do not read or
+consult any plugin source or existing reference implementation. The fenced JavaScript must be the only fenced code
+block in the answer. An incomplete or ambiguous answer is unusable and will not be repaired."""
 
 FORMAT_RECHECK = """Answer in line-based blocks, not JSON:
 
@@ -517,6 +561,37 @@ def round4(member):
     return True
 
 
+def round4_split_prompt(part):
+    if part == "a":
+        title = "sign off specification v2 and vote; do not implement the contract"
+        output_format = FORMAT_ROUND4_SPLIT_A
+    else:
+        title = "independently implement the contract; do not vote"
+        output_format = FORMAT_ROUND4_SPLIT_B
+    return ("===== ROUND 4 SPLIT %s: %s =====\n" % (part.upper(), title)
+            + "The only attached material is the complete specification below. Do not use or request any other source.\n\n"
+            + read(os.path.join(HERE, "spec.md")) + "\n\n===== OUTPUT FORMAT =====\n" + output_format)
+
+
+def round4_split(member):
+    answers = []
+    for part in ("a", "b"):
+        started = time.time()
+        text, status = call(member, round4_split_prompt(part))
+        print("round 4 %-9s split-%s %s %4.0fs %s" %
+              (member, part, "ok" if text else "FAILED", time.time() - started, status.replace("\n", " ")[:60]), flush=True)
+        answers.append(text or "")
+        save_answer(4, member, ".split-" + part, text or "")
+    combined = answers[0] + ("\n" if answers[0] and not answers[0].endswith("\n") else "") + answers[1]
+    parsed = save_round4_answer(member, combined)
+    if not parsed["usable"]:
+        print("round 4 %-9s split UNUSABLE: %s" % (member, " | ".join(parsed["errors"])), flush=True)
+        return False
+    print("round 4 %-9s split signoff=%s vote_b6=%s h11=%d objections=%d oracle=%s" %
+          (member, parsed["signoff"], parsed["vote_b6"], len(parsed["h11"]), len(parsed["objections"]), parsed["oracle_filename"]), flush=True)
+    return True
+
+
 def recheck_prompt(round_number, member):
     path = os.path.join(folder(round_number), member + ".repro.md")
     reproduction = read(path) if os.path.exists(path) else "No secretary reproduction file was supplied for this member."
@@ -586,7 +661,11 @@ def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "status"
     if mode == "round":
         round_number, member = int(sys.argv[2]), sys.argv[3]
-        run = {1: round1, 2: round2, 3: round3, 4: round4}[round_number]
+        split = len(sys.argv) == 5 and sys.argv[4] == "split"
+        if len(sys.argv) > 5 or (len(sys.argv) == 5 and not split) or (split and round_number != 4):
+            print("split is supported only as: round 4 <member> split", file=sys.stderr)
+            return 2
+        run = round4_split if split else {1: round1, 2: round2, 3: round3, 4: round4}[round_number]
         if member == "local":
             ok = True
             global call
