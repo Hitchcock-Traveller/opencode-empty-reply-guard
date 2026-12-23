@@ -39,6 +39,10 @@ fake.mjs
 """
 ROUND4_DECISION_REPLY = ROUND4_REPLY[:ROUND4_REPLY.index("fake.mjs")]
 ROUND4_REFERENCE_REPLY = ROUND4_REPLY[ROUND4_REPLY.index("fake.mjs"):]
+ROUND4_CLASSIFICATION_SOURCE = "function classifyMessage(message) {\n  return { action: 'keep' };\n}\n"
+ROUND4_CLASSIFICATION_REPLY = "classify.mjs\n```js\n" + ROUND4_CLASSIFICATION_SOURCE + "```\n"
+ROUND4_MAIN_REPLY = "sanitize.mjs\n```js\n" + ORACLE_SOURCE + "```\n"
+ROUND4_COMBINED_REFERENCE = ("fake.mjs\n```js\n" + ROUND4_CLASSIFICATION_SOURCE + ORACLE_SOURCE + "```\n")
 
 
 class Round4ParserTests(unittest.TestCase):
@@ -142,6 +146,29 @@ class Round4SplitTests(unittest.TestCase):
             self.assertFalse((round_dir / "fake.oracle.mjs").exists())
             self.assertFalse((oracle_dir / "fake.mjs").exists())
             self.assertEqual((round_dir / "fake.split-b.txt").read_text(encoding="utf-8"), "No implementation returned.\n")
+
+    def test_retry_reuses_decision_and_splits_empty_reference_into_two_fragments(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round4"
+            oracle_dir = Path(temporary) / "oracles"
+            round_dir.mkdir()
+            (round_dir / "fake.split-a.txt").write_text(ROUND4_DECISION_REPLY, encoding="utf-8")
+            replies = [(None, "EMPTY content (stop=max_tokens)"),
+                       (ROUND4_CLASSIFICATION_REPLY, "stop=end_turn"), (ROUND4_MAIN_REPLY, "stop=end_turn")]
+
+            usable, prompts = self.run_split(replies, round_dir, oracle_dir)
+
+            self.assertTrue(usable)
+            self.assertEqual(len(prompts), 3)
+            self.assertIn("150", prompts[0])
+            self.assertIn("classifyMessage", prompts[1])
+            self.assertIn("sanitize(messages)", prompts[2])
+            self.assertEqual((round_dir / "fake.split-a.txt").read_text(encoding="utf-8"), ROUND4_DECISION_REPLY)
+            self.assertEqual((round_dir / "fake.split-b.txt").read_text(encoding="utf-8"), ROUND4_COMBINED_REFERENCE)
+            self.assertEqual((round_dir / "fake.split-b1.txt").read_text(encoding="utf-8"), ROUND4_CLASSIFICATION_REPLY)
+            self.assertEqual((round_dir / "fake.split-b2.txt").read_text(encoding="utf-8"), ROUND4_MAIN_REPLY)
+            self.assertEqual((oracle_dir / "fake.mjs").read_text(encoding="utf-8"),
+                             ROUND4_CLASSIFICATION_SOURCE + ORACLE_SOURCE)
 
 
 RECHECK_REPLY = """RECHECK object

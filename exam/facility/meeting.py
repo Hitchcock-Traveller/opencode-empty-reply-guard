@@ -213,6 +213,37 @@ within 150 lines. Do not explain it. Do not include SIGNOFF, VOTE_B6, H11, or OB
 consult any plugin source or existing reference implementation. The fenced JavaScript must be the only fenced code
 block in the answer. An incomplete or ambiguous answer is unusable and will not be repaired."""
 
+FORMAT_ROUND4_SPLIT_B1 = """Answer with only the classification fragment of an ES-module contract reference implementation:
+
+classify.mjs
+```js
+// classification function and its helpers only
+```
+
+Implement classifyMessage(message) from A1-A7 as amended by H. It must return null for an unclassifiable message,
+{action: 'keep'}, {action: 'remove'}, or {action: 'trim', parts, originalParts, retainedParts}. For trim, parts is
+the original message.parts array, originalParts contains every original part in order, and retainedParts contains the
+original part references to retain in order. It must not mutate anything and must never throw. Name every helper with
+the prefix classify to avoid collisions. Do not define sanitize or a default export. Keep the fragment within 75 lines.
+Do not explain it. Do not read or consult any plugin source or existing reference implementation. Use exactly one
+filename line and one fenced JavaScript block. An incomplete or ambiguous answer is unusable and will not be repaired."""
+
+FORMAT_ROUND4_SPLIT_B2 = """Answer with only the main-function fragment of an ES-module contract reference implementation:
+
+sanitize.mjs
+```js
+// default-exported sanitize and its array-rewrite helpers only
+```
+
+Implement the default export sanitize(messages) from A1-A7 as amended by H and the H.5 interface. It must mutate and
+return the same messages array and never throw. Assume classifyMessage(message) is already defined and returns null
+for an unclassifiable message, {action: 'keep'}, {action: 'remove'}, or {action: 'trim', parts, originalParts,
+retainedParts}; the trim arrays follow their names. Apply removals and trims without replacing either supplied array.
+Do not define classifyMessage. Name every helper with the prefix sanitize to avoid collisions. Keep the fragment
+within 75 lines. Do not explain it. Do not read or consult any plugin source or existing reference implementation.
+Use exactly one filename line and one fenced JavaScript block. An incomplete or ambiguous answer is unusable and will
+not be repaired."""
+
 FORMAT_RECHECK = """Answer in line-based blocks, not JSON:
 
 RECHECK confirm | object
@@ -304,6 +335,15 @@ def parsed_objections(blocks, errors):
     return objections
 
 
+def fenced_oracle(text):
+    pattern = r"(?ms)^([A-Za-z0-9][A-Za-z0-9._-]*\.mjs)[ \t]*\r?\n```js[ \t]*\r?\n(.*?)^```[ \t]*\r?$"
+    matches = list(re.finditer(pattern, text))
+    fences = re.findall(r"(?m)^```js[ \t]*\r?$", text)
+    if len(matches) != 1 or len(fences) != 1:
+        return None, None
+    return matches[0].group(1), matches[0].group(2)
+
+
 def parse_round4(text):
     blocks = parse_blocks(text)
     errors = []
@@ -328,14 +368,9 @@ def parse_round4(text):
         errors.append("SIGNOFF object needs at least one OBJECTION")
     if signoff == "approve" and objections:
         errors.append("SIGNOFF approve cannot include OBJECTION blocks")
-    oracle_pattern = r"(?ms)^([A-Za-z0-9][A-Za-z0-9._-]*\.mjs)[ \t]*\r?\n```js[ \t]*\r?\n(.*?)^```[ \t]*\r?$"
-    matches = list(re.finditer(oracle_pattern, text))
-    fences = re.findall(r"(?m)^```js[ \t]*\r?$", text)
-    oracle_filename, oracle_source = None, None
-    if len(matches) != 1 or len(fences) != 1:
+    oracle_filename, oracle_source = fenced_oracle(text)
+    if oracle_filename is None:
         errors.append("reference implementation needs exactly one filename line followed by one js fence")
-    else:
-        oracle_filename, oracle_source = matches[0].group(1), matches[0].group(2)
     return {"usable": not errors, "errors": errors, "signoff": signoff, "vote_b6": vote_b6, "h11": h11,
             "objections": objections, "oracle_filename": oracle_filename, "oracle_source": oracle_source}
 
@@ -565,21 +600,51 @@ def round4_split_prompt(part):
     if part == "a":
         title = "sign off specification v2 and vote; do not implement the contract"
         output_format = FORMAT_ROUND4_SPLIT_A
-    else:
+    elif part == "b":
         title = "independently implement the contract; do not vote"
         output_format = FORMAT_ROUND4_SPLIT_B
+    elif part == "b1":
+        title = "write only the classification fragment; do not vote"
+        output_format = FORMAT_ROUND4_SPLIT_B1
+    else:
+        title = "write only the main-function fragment; do not vote"
+        output_format = FORMAT_ROUND4_SPLIT_B2
     return ("===== ROUND 4 SPLIT %s: %s =====\n" % (part.upper(), title)
             + "The only attached material is the complete specification below. Do not use or request any other source.\n\n"
             + read(os.path.join(HERE, "spec.md")) + "\n\n===== OUTPUT FORMAT =====\n" + output_format)
 
 
-def round4_split(member):
-    answers = []
-    for part in ("a", "b"):
+def round4_split_reference(member):
+    fragments = []
+    for part in ("b1", "b2"):
         started = time.time()
         text, status = call(member, round4_split_prompt(part))
         print("round 4 %-9s split-%s %s %4.0fs %s" %
               (member, part, "ok" if text else "FAILED", time.time() - started, status.replace("\n", " ")[:60]), flush=True)
+        save_answer(4, member, ".split-" + part, text or "")
+        filename, source = fenced_oracle(text or "")
+        if filename is None:
+            print("round 4 %-9s split-%s UNUSABLE: no single fenced implementation fragment" % (member, part), flush=True)
+            return None
+        fragments.append(source)
+    source = "".join(fragment if fragment.endswith("\n") else fragment + "\n" for fragment in fragments)
+    return member + ".mjs\n```js\n" + source + "```\n"
+
+
+def round4_split(member):
+    answers = []
+    cached_path = os.path.join(folder(4), member + ".split-a.txt")
+    cached_decision = read(cached_path) if os.path.exists(cached_path) else ""
+    for part in ("a", "b"):
+        started = time.time()
+        if part == "a" and cached_decision:
+            text, status = cached_decision, "reused"
+        else:
+            text, status = call(member, round4_split_prompt(part))
+        print("round 4 %-9s split-%s %s %4.0fs %s" %
+              (member, part, "ok" if text else "FAILED", time.time() - started, status.replace("\n", " ")[:60]), flush=True)
+        if part == "b" and not text and "stop=max_tokens" in status:
+            text = round4_split_reference(member)
         answers.append(text or "")
         save_answer(4, member, ".split-" + part, text or "")
     combined = answers[0] + ("\n" if answers[0] and not answers[0].endswith("\n") else "") + answers[1]
