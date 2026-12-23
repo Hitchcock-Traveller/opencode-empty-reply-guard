@@ -70,12 +70,12 @@ ROUND5_B1_SOURCE = """function classifyBlank(value) {
   }
   return true;
 }
-function classifyMessage(message) {
+export function classifyMessage(message) {
   return { action: 'keep', blank: classifyBlank('') };
 }
 """
 ROUND5_B2_SOURCE = """export const nonAtomicFailures = [];
-function sanitizeApplyDecision(messages, index, decision) {
+export function sanitizeApplyDecision(messages, index, decision) {
   if (decision.action === 'remove') {
     messages.splice(index, 1);
     return true;
@@ -83,7 +83,10 @@ function sanitizeApplyDecision(messages, index, decision) {
   return false;
 }
 """
-ROUND5_B3_SOURCE = """export default function sanitize(messages) {
+ROUND5_B3_SOURCE = """import { classifyMessage } from './classify.mjs';
+import { nonAtomicFailures, sanitizeApplyDecision } from './rewrite.mjs';
+
+export default function sanitize(messages) {
   nonAtomicFailures.length = 0;
   for (let index = 0; index < messages.length;) {
     const decision = classifyMessage(messages[index]);
@@ -96,8 +99,9 @@ ROUND5_B3_SOURCE = """export default function sanitize(messages) {
 ROUND5_B1_REPLY = "classify.mjs\n```js\n" + ROUND5_B1_SOURCE + "```\n"
 ROUND5_B2_REPLY = "rewrite.mjs\n```js\n" + ROUND5_B2_SOURCE + "```\n"
 ROUND5_B3_REPLY = "sanitize.mjs\n```js\n" + ROUND5_B3_SOURCE + "```\n"
-ROUND5_MODULE_SOURCE = ROUND5_B1_SOURCE + ROUND5_B2_SOURCE + ROUND5_B3_SOURCE
-ROUND5_COMBINED_REPLY = ROUND5_DECISION_REPLY + "fake.mjs\n```js\n" + ROUND5_MODULE_SOURCE + "```\n"
+ROUND5_INDEX_SOURCE = ("export { default } from './sanitize.mjs';\n"
+                       "export { nonAtomicFailures } from './rewrite.mjs';\n")
+ROUND5_COMBINED_REPLY = ROUND5_DECISION_REPLY + "index.mjs\n```js\n" + ROUND5_INDEX_SOURCE + "```\n"
 
 ROUND6_SPEC = """## A. Contract (normative)
 contract marker
@@ -302,9 +306,9 @@ class Round5FlowTests(unittest.TestCase):
             for prompt in prompts:
                 self.assertIn("### I.6 Points the secretariat decided", prompt)
             for name in ("fake.txt", "fake.json", "fake.parse.json", "fake.signoff.txt", "fake.i6.json",
-                         "fake.objections.json", "fake.oracle.mjs", "fake.split-a.txt", "fake.split-a.json",
-                         "fake.split-b1.txt", "fake.split-b1.json", "fake.split-b2.txt", "fake.split-b2.json",
-                         "fake.split-b3.txt", "fake.split-b3.json"):
+                         "fake.objections.json", "fake.index.mjs", "fake.assemble.log", "fake.assemble.json",
+                         "fake.split-a.txt", "fake.split-a.json", "fake.split-b1.txt", "fake.split-b1.json",
+                         "fake.split-b2.txt", "fake.split-b2.json", "fake.split-b3.txt", "fake.split-b3.json"):
                 self.assertTrue((round_dir / name).is_file(), name)
             parsed = json.loads((round_dir / "fake.parse.json").read_text(encoding="utf-8"))
             self.assertTrue(parsed["usable"], parsed["errors"])
@@ -313,10 +317,13 @@ class Round5FlowTests(unittest.TestCase):
             self.assertEqual(parsed["i6"][1]["decision"], "object")
             self.assertEqual(parsed["i6"][1]["reason"], "The invalid-paper channel needs an explicit example.")
             self.assertEqual(len(parsed["objections"]), 1)
-            self.assertEqual((round_dir / "fake.oracle.mjs").read_bytes(), ROUND5_MODULE_SOURCE.encode("utf-8"))
-            self.assertEqual((oracle_dir / "fake.mjs").read_bytes(), ROUND5_MODULE_SOURCE.encode("utf-8"))
+            self.assertEqual((round_dir / "fake.index.mjs").read_bytes(), ROUND5_INDEX_SOURCE.encode("utf-8"))
+            self.assertEqual((oracle_dir / "fake" / "classify.mjs").read_bytes(), ROUND5_B1_SOURCE.encode("utf-8"))
+            self.assertEqual((oracle_dir / "fake" / "rewrite.mjs").read_bytes(), ROUND5_B2_SOURCE.encode("utf-8"))
+            self.assertEqual((oracle_dir / "fake" / "sanitize.mjs").read_bytes(), ROUND5_B3_SOURCE.encode("utf-8"))
+            self.assertEqual((oracle_dir / "fake" / "index.mjs").read_bytes(), ROUND5_INDEX_SOURCE.encode("utf-8"))
             self.assertEqual((oracle_dir / "round4" / "fake.mjs").read_bytes(), old_oracle)
-            checked = subprocess.run(["node", "--check", str(round_dir / "fake.oracle.mjs")],
+            checked = subprocess.run(["node", "--check", str(oracle_dir / "fake" / "index.mjs")],
                                      capture_output=True, text=True, check=False)
             self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
 
@@ -340,8 +347,9 @@ class Round5FlowTests(unittest.TestCase):
             self.assertTrue(any("reference implementation" in error for error in parsed["errors"]))
             self.assertEqual((round_dir / "fake.split-b2.txt").read_text(encoding="utf-8"), "")
             self.assertFalse((round_dir / "fake.split-b3.txt").exists())
-            self.assertFalse((round_dir / "fake.oracle.mjs").exists())
+            self.assertFalse((round_dir / "fake.index.mjs").exists())
             self.assertFalse((round_dir / "fake.signoff.txt").exists())
+            self.assertFalse((oracle_dir / "fake").exists())
             self.assertEqual((oracle_dir / "fake.mjs").read_bytes(), old_oracle)
             self.assertFalse((oracle_dir / "round4" / "fake.mjs").exists())
 
@@ -517,6 +525,86 @@ class MiniMaxRequestTests(unittest.TestCase):
         self.assertIn("HTTP 400", record["detail"])
 
 
+class OracleAssemblyTests(unittest.TestCase):
+    def write_fragments(self, round_dir, broken=False):
+        b1 = ROUND5_B1_SOURCE
+        b2 = ROUND5_B2_SOURCE
+        if broken:
+            b1 = "export function classifyMessage( {\n"
+        b3 = ROUND5_B3_SOURCE
+        for part, name, source in (("b1", "classify.mjs", b1), ("b2", "rewrite.mjs", b2),
+                                   ("b3", "sanitize.mjs", b3)):
+            (round_dir / ("fake.split-" + part + ".txt")).write_text(
+                name + "\n```js\n" + source + "```\n", encoding="utf-8")
+
+    def test_three_fragments_assemble_and_validate_as_modules(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round5"
+            oracle_dir = Path(temporary) / "oracles"
+            round_dir.mkdir()
+            self.write_fragments(round_dir)
+            with patch.object(meeting, "folder", return_value=str(round_dir)), patch.object(
+                    meeting, "ORACLES", str(oracle_dir)):
+                result = meeting.assemble_oracle(5, "fake")
+
+            self.assertTrue(result["usable"], result["errors"])
+            member_dir = oracle_dir / "fake"
+            self.assertEqual((member_dir / "classify.mjs").read_text(encoding="utf-8"), ROUND5_B1_SOURCE)
+            self.assertEqual((member_dir / "rewrite.mjs").read_text(encoding="utf-8"), ROUND5_B2_SOURCE)
+            self.assertEqual((member_dir / "index.mjs").read_text(encoding="utf-8"),
+                             "export { default } from './sanitize.mjs';\n"
+                             "export { nonAtomicFailures } from './rewrite.mjs';\n")
+            imported = json.loads(result["checks"][-1]["stdout"])
+
+        self.assertEqual(imported["defaultType"], "function")
+        self.assertTrue(imported["nonAtomicFailuresIsArray"])
+
+    def test_prompt_declares_verbatim_module_layout_and_exports(self):
+        prompt = meeting.signing_prompt(5, "b2", member="kimi")
+
+        self.assertIn("from './classify.mjs'", prompt)
+        self.assertIn("from './rewrite.mjs'", prompt)
+        self.assertIn("export const nonAtomicFailures", prompt)
+        self.assertIn("default export sanitize", prompt)
+
+    def test_index_uses_sanitize_reexport_without_duplicating_named_failure_export(self):
+        source = ("import { nonAtomicFailures } from './rewrite.mjs';\n"
+                  "export { nonAtomicFailures };\n"
+                  "export default function sanitize(messages) { return messages; }\n")
+
+        index = meeting.oracle_index_source(source)
+
+        self.assertEqual(index, "export { default, nonAtomicFailures } from './sanitize.mjs';\n")
+        self.assertEqual(index.count("nonAtomicFailures"), 1)
+
+    def test_main_assemble_uses_saved_fragments_without_calling_members(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round5"
+            round_dir.mkdir()
+            with patch.object(sys, "argv", ["meeting.py", "assemble", "5", "fake"]), patch.object(
+                    meeting, "folder", return_value=str(round_dir)), patch.object(
+                    meeting, "assemble_oracle", return_value={"usable": True}) as assemble, patch.object(
+                    meeting, "call", side_effect=AssertionError("member request forbidden")):
+                result = meeting.main()
+
+            self.assertEqual(result, 0)
+            assemble.assert_called_once_with(5, "fake")
+
+    def test_syntax_error_is_unusable_and_leaves_no_bad_oracle(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round5"
+            oracle_dir = Path(temporary) / "oracles"
+            round_dir.mkdir()
+            self.write_fragments(round_dir, broken=True)
+            with patch.object(meeting, "folder", return_value=str(round_dir)), patch.object(
+                    meeting, "ORACLES", str(oracle_dir)):
+                result = meeting.assemble_oracle(5, "fake")
+
+            self.assertFalse(result["usable"])
+            self.assertFalse((oracle_dir / "fake").exists())
+            self.assertIn("SyntaxError", (round_dir / "fake.assemble.log").read_text(encoding="utf-8"))
+
+
 class Round5ParserTests(unittest.TestCase):
     def test_duplicate_and_contradictory_decisions_are_unusable(self):
         duplicate = ROUND5_COMBINED_REPLY.replace(
@@ -543,7 +631,7 @@ class Round5ParserTests(unittest.TestCase):
             digest = output.getvalue()
             self.assertIn("signoff: object", digest)
             self.assertIn("I6.2 object", digest)
-            self.assertIn("oracle: fake.mjs", digest)
+            self.assertIn("oracle: index.mjs", digest)
             self.assertIn("[objection] I.2", digest)
 
 

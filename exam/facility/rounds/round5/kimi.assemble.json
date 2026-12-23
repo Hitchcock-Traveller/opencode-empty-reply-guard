@@ -1,0 +1,49 @@
+{
+ "usable": true,
+ "errors": [],
+ "checks": [
+  {
+   "command": [
+    "node",
+    "--check",
+    "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-eloqq3jr\\classify.mjs"
+   ],
+   "returncode": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "command": [
+    "node",
+    "--check",
+    "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-eloqq3jr\\rewrite.mjs"
+   ],
+   "returncode": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "command": [
+    "node",
+    "--check",
+    "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-eloqq3jr\\sanitize.mjs"
+   ],
+   "returncode": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "command": [
+    "node",
+    "--input-type=module",
+    "-e",
+    "import { pathToFileURL } from 'node:url';const oracle = await import(pathToFileURL(process.argv[1]).href);const result = {defaultType: typeof oracle.default, nonAtomicFailuresIsArray: Array.isArray(oracle.nonAtomicFailures)};console.log(JSON.stringify(result));if (result.defaultType !== 'function' || !result.nonAtomicFailuresIsArray) process.exit(1);",
+    "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-eloqq3jr\\index.mjs"
+   ],
+   "returncode": 0,
+   "stdout": "{\"defaultType\":\"function\",\"nonAtomicFailuresIsArray\":true}\n",
+   "stderr": ""
+  }
+ ],
+ "path": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi"
+}

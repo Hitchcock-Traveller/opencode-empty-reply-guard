@@ -6,6 +6,7 @@
   python exam/facility/meeting.py status                             logs of the members
   python exam/facility/meeting.py digest <N>                          compact list of what each member filed
   python exam/facility/meeting.py recheck <N> [kimi deepseek minimax]  confirm reproduced objections, foreground (N >= 4)
+  python exam/facility/meeting.py assemble <N> <member>               reassemble saved fragments without requests
   python exam/facility/meeting.py local <1|2|3>                      local Ollama models, advisory
 
 Members are model families other than the plugin author's. Round 1 collects independent positions (in three
@@ -15,7 +16,7 @@ of everyone's round-1 issues, round 3 the sign-off on the compiled specification
 Answers use a line-based block format, not JSON: values never need escaping, and a broken line costs only that line.
 API keys are read from the environment and never printed or saved.
 """
-import http.client, importlib.util, io, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.request
+import http.client, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -338,6 +339,12 @@ return the same messages array and never throw. Do not redefine any earlier help
 60 lines. Do not explain it. Use exactly one filename line and one fenced JavaScript block. An incomplete or ambiguous
 answer is unusable and will not be repaired."""
 
+MODULE_ASSEMBLY = """The three fragments are saved verbatim as three separate modules, never concatenated:
+B1 is classify.mjs and exports classifyMessage by name. B2 is rewrite.mjs and must contain
+`export const nonAtomicFailures = [];` and export sanitizeApplyDecision by name. B3 is sanitize.mjs and contains the
+default export sanitize(messages). Import across fragments with exactly from './classify.mjs' and from './rewrite.mjs'.
+Do not redefine another fragment's exports. The facility writes index.mjs and validates all four files before use."""
+
 FORMAT_RECHECK = """Answer in line-based blocks, not JSON:
 
 RECHECK confirm | object
@@ -533,14 +540,13 @@ def save_round5_answer(member, text):
     write_exact(base + ".signoff.txt", parsed["signoff"] + "\n")
     write_exact(base + ".i6.json", json.dumps(parsed["i6"], ensure_ascii=False, indent=1) + "\n")
     write_exact(base + ".objections.json", json.dumps(parsed["objections"], ensure_ascii=False, indent=1) + "\n")
-    write_exact(base + ".oracle.mjs", parsed["oracle_source"])
+    write_exact(base + ".index.mjs", parsed["oracle_source"])
     os.makedirs(ORACLES, exist_ok=True)
     oracle_path = os.path.join(ORACLES, member + ".mjs")
     archive_path = os.path.join(ORACLES, "round4", member + ".mjs")
     if os.path.exists(oracle_path) and not os.path.exists(archive_path):
         os.makedirs(os.path.dirname(archive_path), exist_ok=True)
         shutil.copyfile(oracle_path, archive_path)
-    write_exact(oracle_path, parsed["oracle_source"])
     return parsed
 
 
@@ -597,15 +603,96 @@ def save_signing_answer(round_number, member, text):
     write_exact(base + "." + parsed["vote_kind"].lower() + ".json",
                 json.dumps(parsed["votes"], ensure_ascii=False, indent=1) + "\n")
     write_exact(base + ".objections.json", json.dumps(parsed["objections"], ensure_ascii=False, indent=1) + "\n")
-    write_exact(base + ".oracle.mjs", parsed["oracle_source"])
+    write_exact(base + ".index.mjs", parsed["oracle_source"])
     os.makedirs(ORACLES, exist_ok=True)
     oracle_path = os.path.join(ORACLES, member + ".mjs")
     archive_path = os.path.join(ORACLES, "round%d" % (round_number - 1), member + ".mjs")
     if os.path.exists(oracle_path) and not os.path.exists(archive_path):
         os.makedirs(os.path.dirname(archive_path), exist_ok=True)
         shutil.copyfile(oracle_path, archive_path)
-    write_exact(oracle_path, parsed["oracle_source"])
     return parsed
+
+
+def oracle_index_source(sanitize_source):
+    reexported = re.search(r"(?ms)^\s*export\s*\{[^}]*\bnonAtomicFailures\b[^}]*\}", sanitize_source)
+    wildcard = re.search(r"(?m)^\s*export\s*\*\s*from\s*['\"]\./rewrite\.mjs['\"]", sanitize_source)
+    if reexported or wildcard:
+        return "export { default, nonAtomicFailures } from './sanitize.mjs';\n"
+    return ("export { default } from './sanitize.mjs';\n"
+            "export { nonAtomicFailures } from './rewrite.mjs';\n")
+
+
+def node_result(command):
+    completed = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    return {"command": command, "returncode": completed.returncode,
+            "stdout": completed.stdout, "stderr": completed.stderr}
+
+
+def validate_oracle_modules(directory):
+    errors, checks = [], []
+    for name in ("classify.mjs", "rewrite.mjs", "sanitize.mjs"):
+        check = node_result(["node", "--check", os.path.join(directory, name)])
+        checks.append(check)
+        if check["returncode"]:
+            errors.append("node --check %s: %s" % (name, (check["stdout"] + check["stderr"]).strip()))
+    if errors:
+        return {"usable": False, "errors": errors, "checks": checks}
+    script = ("import { pathToFileURL } from 'node:url';"
+              "const oracle = await import(pathToFileURL(process.argv[1]).href);"
+              "const result = {defaultType: typeof oracle.default, "
+              "nonAtomicFailuresIsArray: Array.isArray(oracle.nonAtomicFailures)};"
+              "console.log(JSON.stringify(result));"
+              "if (result.defaultType !== 'function' || !result.nonAtomicFailuresIsArray) process.exit(1);")
+    check = node_result(["node", "--input-type=module", "-e", script, os.path.join(directory, "index.mjs")])
+    checks.append(check)
+    if check["returncode"]:
+        errors.append("dynamic import index.mjs: %s" % (check["stdout"] + check["stderr"]).strip())
+    return {"usable": not errors, "errors": errors, "checks": checks}
+
+
+def record_assembly(round_number, member, result):
+    lines = []
+    for check in result["checks"]:
+        lines.extend(["$ " + " ".join(check["command"]), "returncode=%d" % check["returncode"],
+                      "stdout:", check["stdout"], "stderr:", check["stderr"]])
+    lines.extend("ERROR: " + error for error in result["errors"])
+    lines.append("assemble %d %s usable=%s" % (round_number, member, result["usable"]))
+    text = "\n".join(lines) + "\n"
+    base = os.path.join(folder(round_number), member + ".assemble")
+    write_exact(base + ".log", text)
+    write_exact(base + ".json", json.dumps(result, ensure_ascii=False, indent=1) + "\n")
+    print(text, end="", flush=True)
+
+
+def assemble_oracle(round_number, member):
+    sources, errors = {}, []
+    for part, name in (("b1", "classify.mjs"), ("b2", "rewrite.mjs"), ("b3", "sanitize.mjs")):
+        path = os.path.join(folder(round_number), "%s.split-%s.txt" % (member, part))
+        text = read(path) if os.path.exists(path) else ""
+        filename, source = fenced_oracle(text)
+        if filename != name:
+            errors.append("%s needs exactly one %s fence" % (part, name))
+        else:
+            sources[name] = source
+    if errors:
+        result = {"usable": False, "errors": errors, "checks": []}
+        record_assembly(round_number, member, result)
+        return result
+    with tempfile.TemporaryDirectory(prefix="oracle-assembly-") as candidate:
+        for name, source in sources.items():
+            write_exact(os.path.join(candidate, name), source)
+        write_exact(os.path.join(candidate, "index.mjs"), oracle_index_source(sources["sanitize.mjs"]))
+        result = validate_oracle_modules(candidate)
+        if not result["usable"]:
+            record_assembly(round_number, member, result)
+            return result
+        member_dir = os.path.join(ORACLES, member)
+        os.makedirs(member_dir, exist_ok=True)
+        for name in ("classify.mjs", "rewrite.mjs", "sanitize.mjs", "index.mjs"):
+            write_exact(os.path.join(member_dir, name), read(os.path.join(candidate, name)))
+    result["path"] = member_dir
+    record_assembly(round_number, member, result)
+    return result
 
 
 def parse_recheck(text):
@@ -967,7 +1054,8 @@ def round5_prompt(part, previous=()):
             + "The complete specification below is the only normative material. Do not use or request plugin source "
               "or another member's reference implementation. I prevails over A to H wherever they conflict.\n\n"
             + read(os.path.join(HERE, "spec.md")) + "\n\n" + earlier
-            + "===== OUTPUT FORMAT =====\n" + formats[part])
+            + "===== OUTPUT FORMAT =====\n" + formats[part]
+            + ("\n\n" + MODULE_ASSEMBLY if part != "a" else ""))
 
 
 def signing_ballot(round_number):
@@ -1050,7 +1138,8 @@ def signing_prompt(round_number, part, previous=(), member=None):
             + "The specification below is the only normative material. Do not use or request plugin source "
               "or another member's reference implementation. " + precedence + "\n\n"
             + signing_spec_attachment(member, round_number, part) + "\n\n" + earlier
-            + "===== OUTPUT FORMAT =====\n" + formats[part])
+            + "===== OUTPUT FORMAT =====\n" + formats[part]
+            + ("\n\n" + MODULE_ASSEMBLY if part != "a" else ""))
 
 
 def signing_round(round_number, member):
@@ -1086,13 +1175,22 @@ def signing_round(round_number, member):
             fragments.append(source)
     reference = ""
     if len(fragments) == 3:
-        source = "".join(fragment if fragment.endswith("\n") else fragment + "\n" for fragment in fragments)
-        reference = member + ".mjs\n```js\n" + source + "```\n"
+        reference = "index.mjs\n```js\n" + oracle_index_source(fragments[2]) + "```\n"
     decision = answers.get("a", "")
     combined = decision + ("\n" if decision and not decision.endswith("\n") else "") + reference
     parsed = save_signing_answer(round_number, member, combined)
     if not parsed["usable"]:
         print("round %d %-9s split UNUSABLE: %s" % (round_number, member, " | ".join(parsed["errors"])), flush=True)
+        return False
+    assembly = assemble_oracle(round_number, member)
+    parsed["assembly"] = assembly
+    if not assembly["usable"]:
+        parsed["usable"] = False
+        parsed["errors"].extend(assembly["errors"])
+    write_exact(os.path.join(folder(round_number), member + ".parse.json"),
+                json.dumps(parsed, ensure_ascii=False, indent=1) + "\n")
+    if not parsed["usable"]:
+        print("round %d %-9s assembly UNUSABLE: %s" % (round_number, member, " | ".join(parsed["errors"])), flush=True)
         return False
     vote_kind = "i6" if round_number == 5 else parsed["vote_kind"].lower()
     votes = parsed["i6"] if round_number == 5 else parsed["votes"]
@@ -1268,6 +1366,15 @@ def main():
         if lock_acquired:
             return 0 if run_member_round(round_number, member, lock_acquired=True) else 1
         return 0 if run_member_round(round_number, member) else 1
+    if mode == "assemble":
+        round_number, member = int(sys.argv[2]), sys.argv[3]
+        if not acquire_member_lock(round_number, member):
+            return 1
+        try:
+            result = assemble_oracle(round_number, member)
+        finally:
+            release_member_lock(round_number, member)
+        return 0 if result["usable"] else 1
     if mode == "detach":
         round_number = int(sys.argv[2])
         for member in sys.argv[3:] or list(MEMBERS):
