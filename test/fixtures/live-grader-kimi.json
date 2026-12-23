@@ -1,0 +1,43 @@
+{
+  "papers": [
+    {
+      "file": "kimi-k3.1-pro-chunked.json",
+      "passed": 0,
+      "failed": 0,
+      "excluded": 1,
+      "disputed": 0,
+      "cases": [
+        {"index": 0, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 1, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 2, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 3, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 4, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 5, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 6, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 7, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 8, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 9, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 10, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 11, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 12, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 13, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 14, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 15, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 16, "admissible": false, "disputed": false, "reasons": ["A3: message with non-string part type must be left unchanged"]},
+        {"index": 17, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 18, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 19, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 20, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 21, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 22, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 23, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 24, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 25, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 26, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 27, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 28, "admissible": true, "disputed": false, "reasons": []},
+        {"index": 29, "admissible": true, "disputed": false, "reasons": []}
+      ]
+    }
+  ]
+}
