@@ -174,8 +174,41 @@ ROUND6_CHUNK_SPEC = (ROUND6_SPEC[:ROUND6_SPEC.index("### J.6")] + ROUND6_CHUNK_B
                      + ROUND6_SPEC[ROUND6_SPEC.index("### J.7"):])
 
 
+def signing_chunk_reply(letter, first, last, object_reasons=None):
+    reasons = object_reasons or {}
+    lines = []
+    for item in range(first, last + 1):
+        decision = "object" if item in reasons else "confirm"
+        lines.append("%s6 %d %s" % (letter, item, decision))
+        if item in reasons:
+            lines.append("reason: " + reasons[item])
+        lines.append("END")
+    return "\n".join(lines) + "\n"
+
+
 def round6_chunk_reply(first, last):
-    return "\n".join("J6 %d confirm\nEND" % item for item in range(first, last + 1)) + "\n"
+    return signing_chunk_reply("J", first, last)
+
+
+def round7_ballot_items(letter, count):
+    references = {"I": ("I.1", "I.2", "I.3"),
+                  "J": ("J.1", "J.2", "J.3", "J.4", "J.5", "J.7"),
+                  "K": ("K.1", "K.2")}
+    selectors = references[letter]
+    return "\n".join("%d. %s: %s ballot item %d." % (item, selectors[(item - 1) % len(selectors)], letter, item)
+                     for item in range(1, count + 1))
+
+
+ROUND7_EARLIER_SPEC = ROUND6_SPEC.replace(
+    "### I.6 Points the secretariat decided\n1. Earlier item.",
+    "### I.6 Points the secretariat decided\n" + round7_ballot_items("I", 4)).replace(
+    "### J.6 Points the secretariat decided\n1. First new item.\n2. Second new item.\n3. Third new item.",
+    "### J.6 Points the secretariat decided\n" + round7_ballot_items("J", 15)).replace(
+    "## K. Later unrelated amendment\nlater unrelated marker",
+    "## K. Amendments after round 6 (v5)\n"
+    "### K.1 First K reference\nfirst K marker\n"
+    "### K.2 Second K reference\nsecond K marker\n"
+    "### K.6 Points the secretariat decided\n" + round7_ballot_items("K", 11))
 
 
 class Round4ParserTests(unittest.TestCase):
@@ -475,7 +508,7 @@ class SigningRoundTests(unittest.TestCase):
 
 
 class MiniMaxChunkFlowTests(unittest.TestCase):
-    def run_round(self, replies, spec_dir, round_dir, oracle_dir):
+    def run_round(self, replies, spec_dir, round_dir, oracle_dir, round_number=6):
         prompts = []
 
         def fake_call(_member, prompt, **_kwargs):
@@ -488,34 +521,43 @@ class MiniMaxChunkFlowTests(unittest.TestCase):
         with patch.object(meeting, "HERE", str(spec_dir)), patch.object(
                 meeting, "call", side_effect=fake_call), patch.object(
                 meeting, "folder", return_value=str(round_dir)), patch.object(meeting, "ORACLES", str(oracle_dir)):
-            usable = meeting.signing_round(6, "minimax")
+            usable = meeting.signing_round(round_number, "minimax")
         return usable, prompts
 
-    def make_directories(self, temporary):
+    def make_directories(self, temporary, round_number=6, spec=ROUND6_CHUNK_SPEC):
         spec_dir = Path(temporary)
-        (spec_dir / "spec.md").write_text(ROUND6_CHUNK_SPEC, encoding="utf-8")
-        round_dir = spec_dir / "round6"
+        (spec_dir / "spec.md").write_text(spec, encoding="utf-8")
+        round_dir = spec_dir / ("round%d" % round_number)
         oracle_dir = spec_dir / "oracles"
         round_dir.mkdir()
         return spec_dir, round_dir, oracle_dir
+
+    def digest_output(self, spec_dir, round_dir, round_number):
+        with patch.object(meeting, "HERE", str(spec_dir)), patch.object(
+                meeting, "folder", return_value=str(round_dir)), patch(
+                "sys.stdout", new_callable=io.StringIO) as output:
+            meeting.digest(round_number)
+        return output.getvalue()
 
     def test_three_chunks_and_signoff_parse_as_one_complete_decision(self):
         with tempfile.TemporaryDirectory() as temporary:
             spec_dir, round_dir, oracle_dir = self.make_directories(temporary)
             chunks = [round6_chunk_reply(1, 5), round6_chunk_reply(6, 10), round6_chunk_reply(11, 11)]
-            replies = [(text, "stop=end_turn") for text in chunks]
+            replies = [("I6 1 confirm\nEND\n", "stop=end_turn")]
+            replies += [(text, "stop=end_turn") for text in chunks]
             replies += [("SIGNOFF approve\n", "stop=end_turn"), (ROUND5_B1_REPLY, "stop=end_turn"),
                         (ROUND5_B2_REPLY, "stop=end_turn"), (ROUND5_B3_REPLY, "stop=end_turn")]
 
             usable, prompts = self.run_round(replies, spec_dir, round_dir, oracle_dir)
 
             self.assertTrue(usable)
-            self.assertEqual(len(prompts), 7)
-            for prompt in prompts[:3]:
+            self.assertEqual(len(prompts), 8)
+            for prompt in prompts[:4]:
                 self.assertNotIn("SIGNOFF approve | object", prompt)
-            self.assertIn("SIGNOFF approve | object", prompts[3])
-            self.assertIn("J6 1 confirm", prompts[3])
-            self.assertIn("J6 11 confirm", prompts[3])
+            self.assertIn("SIGNOFF approve | object", prompts[4])
+            self.assertIn("I6 1 confirm", prompts[4])
+            self.assertIn("J6 1 confirm", prompts[4])
+            self.assertIn("J6 11 confirm", prompts[4])
             parsed = json.loads((round_dir / "minimax.parse.json").read_text(encoding="utf-8"))
             self.assertTrue(parsed["usable"], parsed["errors"])
             self.assertEqual(parsed["signoff"], "approve")
@@ -534,12 +576,13 @@ class MiniMaxChunkFlowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             spec_dir, round_dir, oracle_dir = self.make_directories(temporary)
             first_chunk = round6_chunk_reply(1, 5)
-            replies = [(first_chunk, "stop=end_turn"), ("", "EMPTY content (stop=max_tokens)")]
+            replies = [("I6 1 confirm\nEND\n", "stop=end_turn"),
+                       (first_chunk, "stop=end_turn"), ("", "EMPTY content (stop=max_tokens)")]
 
             usable, prompts = self.run_round(replies, spec_dir, round_dir, oracle_dir)
 
             self.assertFalse(usable)
-            self.assertEqual(len(prompts), 2)
+            self.assertEqual(len(prompts), 3)
             parsed = json.loads((round_dir / "minimax.parse.json").read_text(encoding="utf-8"))
             self.assertFalse(parsed["usable"])
             self.assertTrue(any("J6 must contain items 1 through 11" in error for error in parsed["errors"]))
@@ -560,6 +603,113 @@ class MiniMaxChunkFlowTests(unittest.TestCase):
             self.assertNotIn("J6 1 confirm | object", rerun_prompts[0])
             parsed = json.loads((round_dir / "minimax.parse.json").read_text(encoding="utf-8"))
             self.assertEqual([vote["item"] for vote in parsed["votes"]], list(range(1, 12)))
+
+    def test_round7_archives_earlier_chunks_and_lists_all_ballots_in_digest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            spec_dir, round_dir, oracle_dir = self.make_directories(
+                temporary, round_number=7, spec=ROUND7_EARLIER_SPEC)
+            earlier_chunks = [
+                ("I", 1, signing_chunk_reply("I", 1, 4, {2: "Earlier I objection."})),
+                ("J", 1, signing_chunk_reply("J", 1, 5)),
+                ("J", 2, signing_chunk_reply("J", 6, 10, {6: "Earlier J objection."})),
+                ("J", 3, signing_chunk_reply("J", 11, 15)),
+            ]
+            current_chunks = [signing_chunk_reply("K", 1, 5), signing_chunk_reply("K", 6, 10),
+                              signing_chunk_reply("K", 11, 11)]
+            replies = [(text, "stop=end_turn") for _letter, _index, text in earlier_chunks]
+            replies += [(text, "stop=end_turn") for text in current_chunks]
+            replies += [("SIGNOFF approve\n", "stop=end_turn"), (ROUND5_B1_REPLY, "stop=end_turn"),
+                        (ROUND5_B2_REPLY, "stop=end_turn"), (ROUND5_B3_REPLY, "stop=end_turn")]
+
+            usable, prompts = self.run_round(replies, spec_dir, round_dir, oracle_dir, round_number=7)
+
+            self.assertTrue(usable)
+            self.assertEqual(len(prompts), 11)
+            request_ranges = [("I", 1, 4), ("J", 1, 5), ("J", 6, 10), ("J", 11, 15),
+                              ("K", 1, 5), ("K", 6, 10), ("K", 11, 11)]
+            for prompt, (letter, first, last) in zip(prompts, request_ranges):
+                self.assertIn("vote on %s.6 items %d through %d" % (letter, first, last), prompt)
+                self.assertNotIn("SIGNOFF approve | object", prompt)
+            signoff_prompt = prompts[7]
+            self.assertIn("SIGNOFF approve | object", signoff_prompt)
+            self.assertIn("I6 2 object\nreason: Earlier I objection.", signoff_prompt)
+            self.assertIn("J6 6 object\nreason: Earlier J objection.", signoff_prompt)
+            self.assertIn("J6 15 confirm", signoff_prompt)
+            self.assertIn("K6 11 confirm", signoff_prompt)
+
+            for letter, index, text in earlier_chunks:
+                base = round_dir / ("minimax.ballot-%s6-chunk%d" % (letter, index))
+                self.assertEqual(Path(str(base) + ".txt").read_text(encoding="utf-8"), text)
+                self.assertTrue(json.loads(Path(str(base) + ".json").read_text(encoding="utf-8")))
+            for index, text in enumerate(current_chunks, 1):
+                self.assertEqual((round_dir / ("minimax.split-a-chunk%d.txt" % index)).read_text(encoding="utf-8"), text)
+                self.assertTrue(json.loads((round_dir / ("minimax.split-a-chunk%d.json" % index)).read_text(encoding="utf-8")))
+            for name in ("minimax.txt", "minimax.json", "minimax.parse.json",
+                         "minimax.split-a-signoff.txt", "minimax.split-a-signoff.json"):
+                self.assertTrue((round_dir / name).is_file(), name)
+            parsed = json.loads((round_dir / "minimax.parse.json").read_text(encoding="utf-8"))
+            self.assertTrue(parsed["usable"], parsed["errors"])
+            self.assertEqual([vote["item"] for vote in parsed["votes"]], list(range(1, 12)))
+
+            digest = self.digest_output(spec_dir, round_dir, 7)
+            for letter, index, _text in earlier_chunks:
+                self.assertIn("earlier ballot %s6 chunk %d: archived" % (letter, index), digest)
+            for letter, count in (("I", 4), ("J", 15), ("K", 11)):
+                for item in range(1, count + 1):
+                    self.assertIn("%s6.%d" % (letter, item), digest)
+            self.assertIn("I6.2 object: Earlier I objection.", digest)
+            self.assertIn("J6.6 object: Earlier J objection.", digest)
+
+            cached_usable, cached_prompts = self.run_round([], spec_dir, round_dir, oracle_dir, round_number=7)
+            self.assertTrue(cached_usable)
+            self.assertEqual(cached_prompts, [])
+
+    def test_round7_missing_earlier_j6_chunk_still_completes_and_digest_names_it(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            spec_dir, round_dir, oracle_dir = self.make_directories(
+                temporary, round_number=7, spec=ROUND7_EARLIER_SPEC)
+            replies = [
+                (signing_chunk_reply("I", 1, 4), "stop=end_turn"),
+                (signing_chunk_reply("J", 1, 5), "stop=end_turn"),
+                ("", "EMPTY content (stop=max_tokens)"),
+                (signing_chunk_reply("J", 11, 15), "stop=end_turn"),
+                (signing_chunk_reply("K", 1, 5), "stop=end_turn"),
+                (signing_chunk_reply("K", 6, 10), "stop=end_turn"),
+                (signing_chunk_reply("K", 11, 11), "stop=end_turn"),
+                ("SIGNOFF approve\n", "stop=end_turn"),
+                (ROUND5_B1_REPLY, "stop=end_turn"),
+                (ROUND5_B2_REPLY, "stop=end_turn"),
+                (ROUND5_B3_REPLY, "stop=end_turn"),
+            ]
+
+            with patch("sys.stdout", new_callable=io.StringIO) as logged:
+                usable, prompts = self.run_round(replies, spec_dir, round_dir, oracle_dir, round_number=7)
+
+            self.assertTrue(usable)
+            self.assertIn("earlier-J6-chunk-2 MISSING", logged.getvalue())
+            self.assertIn("missing earlier ballot J6 chunk 2", logged.getvalue())
+            self.assertEqual(len(prompts), 11)
+            self.assertIn("vote on K.6 items 1 through 5", prompts[4])
+            self.assertIn("SIGNOFF approve | object", prompts[7])
+            self.assertIn("J6 1 confirm", prompts[7])
+            self.assertIn("J6 11 confirm", prompts[7])
+            self.assertNotIn("J6 6 confirm\n", prompts[7])
+            self.assertIn("K6 11 confirm", prompts[7])
+            self.assertEqual((round_dir / "minimax.ballot-J6-chunk2.txt").read_text(encoding="utf-8"), "")
+            self.assertEqual(json.loads((round_dir / "minimax.ballot-J6-chunk2.json").read_text(encoding="utf-8")), [])
+            parsed = json.loads((round_dir / "minimax.parse.json").read_text(encoding="utf-8"))
+            self.assertTrue(parsed["usable"], parsed["errors"])
+            self.assertEqual(parsed["signoff"], "approve")
+            self.assertEqual([vote["item"] for vote in parsed["votes"]], list(range(1, 12)))
+
+            digest = self.digest_output(spec_dir, round_dir, 7)
+            self.assertIn("earlier ballot J6 chunk 2: MISSING", digest)
+            self.assertIn("earlier ballot J6 chunk 1: archived", digest)
+            self.assertIn("earlier ballot J6 chunk 3: archived", digest)
+            self.assertIn("J6.1 confirm", digest)
+            self.assertIn("J6.11 confirm", digest)
+            self.assertNotIn("J6.6 confirm", digest)
+            self.assertIn("K6.11 confirm", digest)
 
 
 class MiniMaxRequestTests(unittest.TestCase):
