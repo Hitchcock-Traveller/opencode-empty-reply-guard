@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """Run the facility meeting (see meeting_brief.md): the board that specifies and reviews the judging chain.
 
-  python exam/facility/meeting.py detach <1|2|3|4|5> [kimi deepseek minimax]   one detached process per member
-  python exam/facility/meeting.py round <1|2|3|4|5> <member> [split]    one member, in the foreground
+  python exam/facility/meeting.py detach <N> [kimi deepseek minimax]   one detached process per member
+  python exam/facility/meeting.py round <N> <member> [split]          one member, in the foreground (split: round 4 only)
   python exam/facility/meeting.py status                             logs of the members
-  python exam/facility/meeting.py digest <1|2|3|4|5>                     compact list of what each member filed
-  python exam/facility/meeting.py recheck 4 [kimi deepseek minimax]    confirm reproduced objections, foreground
+  python exam/facility/meeting.py digest <N>                          compact list of what each member filed
+  python exam/facility/meeting.py recheck <N> [kimi deepseek minimax]  confirm reproduced objections, foreground (N >= 4)
   python exam/facility/meeting.py local <1|2|3>                      local Ollama models, advisory
 
 Members are model families other than the plugin author's. Round 1 collects independent positions (in three
@@ -342,7 +342,7 @@ def parse_blocks(text):
     for raw in text.splitlines():
         line = raw.strip()
         head = line.split(" ", 1)[0].upper() if line else ""
-        if head in ("ISSUE", "META", "VOTE", "OBJECTION", "H11", "I6"):
+        if head in ("ISSUE", "META", "VOTE", "OBJECTION") or re.fullmatch(r"[A-Z]+[0-9]+", head):
             current = {"kind": head, "header": line.split(" ", 1)[1].strip() if " " in line else "", "fields": {}}
             blocks.append(current)
             field = None
@@ -519,6 +519,70 @@ def save_round5_answer(member, text):
     os.makedirs(ORACLES, exist_ok=True)
     oracle_path = os.path.join(ORACLES, member + ".mjs")
     archive_path = os.path.join(ORACLES, "round4", member + ".mjs")
+    if os.path.exists(oracle_path) and not os.path.exists(archive_path):
+        os.makedirs(os.path.dirname(archive_path), exist_ok=True)
+        shutil.copyfile(oracle_path, archive_path)
+    write_exact(oracle_path, parsed["oracle_source"])
+    return parsed
+
+
+def parse_signing_answer(round_number, text):
+    if round_number == 5:
+        return parse_round5(text)
+    letter, count = signing_ballot(round_number)
+    kind = letter + "6"
+    blocks = parse_blocks(text)
+    errors = []
+    signoff = single_decision(blocks, "SIGNOFF", ("approve", "object"), errors)
+    votes = []
+    for block in [b for b in blocks if b["kind"] == kind]:
+        match = re.fullmatch(r"([0-9]+)\s+(confirm|object)", block["header"])
+        if not match:
+            errors.append("invalid %s header: %s" % (kind, block["header"] or "?"))
+            continue
+        item, decision = int(match.group(1)), match.group(2)
+        reason = block["fields"].get("reason", "").strip()
+        if decision == "object" and not reason:
+            errors.append("%s %d object needs a reason" % (kind, item))
+        if decision == "confirm" and reason:
+            errors.append("%s %d confirm cannot include a reason" % (kind, item))
+        votes.append({"item": item, "decision": decision, "reason": reason})
+    if sorted(entry["item"] for entry in votes) != list(range(1, count + 1)):
+        errors.append("%s must contain items 1 through %d exactly once" % (kind, count))
+    votes.sort(key=lambda entry: entry["item"])
+    objections = parsed_objections(blocks, errors)
+    if signoff == "object" and not objections:
+        errors.append("SIGNOFF object needs at least one OBJECTION")
+    if signoff == "approve" and objections:
+        errors.append("SIGNOFF approve cannot include OBJECTION blocks")
+    oracle_filename, oracle_source = fenced_oracle(text)
+    if oracle_filename is None:
+        errors.append("reference implementation needs exactly one filename line followed by one js fence")
+    return {"usable": not errors, "errors": errors, "signoff": signoff, "vote_kind": kind, "votes": votes,
+            "objections": objections, "oracle_filename": oracle_filename, "oracle_source": oracle_source}
+
+
+def decision_errors(parsed):
+    return [error for error in parsed["errors"] if not error.startswith("reference implementation")]
+
+
+def save_signing_answer(round_number, member, text):
+    if round_number == 5:
+        return save_round5_answer(member, text)
+    base = os.path.join(folder(round_number), member)
+    save_answer(round_number, member, "", text)
+    parsed = parse_signing_answer(round_number, text)
+    write_exact(base + ".parse.json", json.dumps(parsed, ensure_ascii=False, indent=1) + "\n")
+    if not parsed["usable"]:
+        return parsed
+    write_exact(base + ".signoff.txt", parsed["signoff"] + "\n")
+    write_exact(base + "." + parsed["vote_kind"].lower() + ".json",
+                json.dumps(parsed["votes"], ensure_ascii=False, indent=1) + "\n")
+    write_exact(base + ".objections.json", json.dumps(parsed["objections"], ensure_ascii=False, indent=1) + "\n")
+    write_exact(base + ".oracle.mjs", parsed["oracle_source"])
+    os.makedirs(ORACLES, exist_ok=True)
+    oracle_path = os.path.join(ORACLES, member + ".mjs")
+    archive_path = os.path.join(ORACLES, "round%d" % (round_number - 1), member + ".mjs")
     if os.path.exists(oracle_path) and not os.path.exists(archive_path):
         os.makedirs(os.path.dirname(archive_path), exist_ok=True)
         shutil.copyfile(oracle_path, archive_path)
@@ -806,28 +870,96 @@ def round5_prompt(part, previous=()):
             + "===== OUTPUT FORMAT =====\n" + formats[part])
 
 
-def round5(member):
+def signing_ballot(round_number):
+    """Read the ballot section and item count from the specification; round 5 keeps its frozen format."""
+    if round_number == 5:
+        return "I", 4
+    source = read(os.path.join(HERE, "spec.md"))
+    headings = list(re.finditer(r"(?m)^### ([A-Z])\.6(?:\s|$)", source))
+    index = round_number - 5
+    if index < 1 or index >= len(headings):
+        raise ValueError("no specification ballot section for round %d" % round_number)
+    heading = headings[index]
+    following = re.search(r"(?m)^##(?:#)?\s", source[heading.end():])
+    end = heading.end() + following.start() if following else len(source)
+    count = len(re.findall(r"(?m)^[0-9]+\.", source[heading.end():end]))
+    if count < 1:
+        raise ValueError("specification ballot section %s.6 has no numbered items" % heading.group(1))
+    return heading.group(1), count
+
+
+def signing_decision_format(letter, count):
+    kind = letter + "6"
+    votes = "\n".join("%s %d confirm | object\nreason: required for object; omit for confirm\nEND" % (kind, item)
+                       for item in range(1, count + 1))
+    return """Answer in line-based blocks, not JSON. Do the decision tasks only:
+
+SIGNOFF approve | object
+%s
+OBJECTION <clause id>                  required when SIGNOFF is object; one block per objection
+reason: at most 60 words
+counterexample: a concrete reproducible input and the wrong result it exposes
+required_change: the precise change
+END
+
+SIGNOFF applies to section %s as a whole. Vote on %s.6 items 1 through %d exactly once each. Approve unless you can
+give a concrete reproducible counterexample. Do not write a reference implementation, filename line, or code fence.
+An incomplete or ambiguous answer is unusable and will not be repaired.""" % (votes, letter, letter, count)
+
+
+def signing_prompt(round_number, part, previous=()):
+    if round_number == 5:
+        return round5_prompt(part, previous)
+    letter, count = signing_ballot(round_number)
+    titles = {
+        "a": "sign off specification section %s and vote on %s.6; do not implement the contract" % (letter, letter),
+        "b1": "write only blankness and classification; do not vote",
+        "b2": "write only array rewriting and non-atomic failure detection; do not vote",
+        "b3": "write only the default-exported sanitize main function; do not vote",
+    }
+    formats = {"a": signing_decision_format(letter, count), "b1": FORMAT_ROUND5_SPLIT_B1,
+               "b2": FORMAT_ROUND5_SPLIT_B2, "b3": FORMAT_ROUND5_SPLIT_B3}
+    if part != "a":
+        formats[part] = formats[part].replace("H and I", "H through " + letter).replace("I prevails", letter + " prevails")
+    earlier = "".join(
+        "===== RECEIVED FRAGMENT B%d (verbatim) =====\n%s%s" %
+        (index, text, "" if text.endswith("\n") else "\n")
+        for index, text in enumerate(previous, 1))
+    return ("===== ROUND %d SPLIT %s: %s =====\n" % (round_number, part.upper(), titles[part])
+            + "The complete specification below is the only normative material. Do not use or request plugin source "
+              "or another member's reference implementation. Later amendments prevail over earlier ones.\n\n"
+            + read(os.path.join(HERE, "spec.md")) + "\n\n" + earlier
+            + "===== OUTPUT FORMAT =====\n" + formats[part])
+
+
+def signing_round(round_number, member):
     answers = {}
     fragments = []
     for part in ("a", "b1", "b2", "b3"):
-        path = os.path.join(folder(5), member + ".split-" + part + ".txt")
+        path = os.path.join(folder(round_number), member + ".split-" + part + ".txt")
         cached = read(path) if os.path.exists(path) else ""
         started = time.time()
         if cached:
             text, status = cached, "reused"
         else:
             previous = tuple(answers[name] for name in ("b1", "b2") if name in answers)
-            text, status = call(member, round5_prompt(part, previous))
-        print("round 5 %-9s split-%s %s %4.0fs %s" %
-              (member, part, "ok" if text else "FAILED", time.time() - started,
+            text, status = call(member, signing_prompt(round_number, part, previous))
+        print("round %d %-9s split-%s %s %4.0fs %s" %
+              (round_number, member, part, "ok" if text else "FAILED", time.time() - started,
                status.replace("\n", " ")[:60]), flush=True)
         answers[part] = text or ""
-        save_answer(5, member, ".split-" + part, text or "")
-        if part != "a":
+        save_answer(round_number, member, ".split-" + part, text or "")
+        if part == "a":
+            errors = decision_errors(parse_signing_answer(round_number, text or ""))
+            if not text or errors:
+                print("round %d %-9s decision UNUSABLE: %s" %
+                      (round_number, member, " | ".join(errors) or "empty answer"), flush=True)
+                break
+        else:
             filename, source = fenced_oracle(text or "")
             if filename is None:
-                print("round 5 %-9s split-%s UNUSABLE: no single fenced implementation fragment" %
-                      (member, part), flush=True)
+                print("round %d %-9s split-%s UNUSABLE: no single fenced implementation fragment" %
+                      (round_number, member, part), flush=True)
                 break
             fragments.append(source)
     reference = ""
@@ -836,14 +968,20 @@ def round5(member):
         reference = member + ".mjs\n```js\n" + source + "```\n"
     decision = answers.get("a", "")
     combined = decision + ("\n" if decision and not decision.endswith("\n") else "") + reference
-    parsed = save_round5_answer(member, combined)
+    parsed = save_signing_answer(round_number, member, combined)
     if not parsed["usable"]:
-        print("round 5 %-9s split UNUSABLE: %s" % (member, " | ".join(parsed["errors"])), flush=True)
+        print("round %d %-9s split UNUSABLE: %s" % (round_number, member, " | ".join(parsed["errors"])), flush=True)
         return False
-    print("round 5 %-9s split signoff=%s i6=%d objections=%d oracle=%s" %
-          (member, parsed["signoff"], len(parsed["i6"]), len(parsed["objections"]),
+    vote_kind = "i6" if round_number == 5 else parsed["vote_kind"].lower()
+    votes = parsed["i6"] if round_number == 5 else parsed["votes"]
+    print("round %d %-9s split signoff=%s %s=%d objections=%d oracle=%s" %
+          (round_number, member, parsed["signoff"], vote_kind, len(votes), len(parsed["objections"]),
            parsed["oracle_filename"]), flush=True)
     return True
+
+
+def round5(member):
+    return signing_round(5, member)
 
 
 def recheck_prompt(round_number, member):
@@ -924,6 +1062,55 @@ def digest(round_number):
                                         (": " + cut(entry["reason"], 220)) if entry["reason"] else ""))
             for objection in parsed["objections"]:
                 print("  [objection] %s :: %s" % (objection["clause"], cut(objection["reason"], 300)))
+        elif round_number >= 6:
+            path = os.path.join(folder(round_number), member + ".parse.json")
+            if not os.path.exists(path):
+                print("  UNUSABLE: no parsed round-%d answer" % round_number)
+                continue
+            parsed = json.load(io.open(path, encoding="utf-8"))
+            if not parsed.get("usable"):
+                print("  UNUSABLE: %s" % cut(" | ".join(parsed.get("errors", [])), 500))
+                continue
+            print("  signoff: %s | oracle: %s" % (parsed["signoff"], parsed["oracle_filename"]))
+            for entry in parsed["votes"]:
+                print("  %s.%d %s%s" % (parsed["vote_kind"], entry["item"], entry["decision"],
+                                        (": " + cut(entry["reason"], 220)) if entry["reason"] else ""))
+            for objection in parsed["objections"]:
+                print("  [objection] %s :: %s" % (objection["clause"], cut(objection["reason"], 300)))
+
+
+def member_lock_path(round_number, member):
+    return os.path.join(folder(round_number), member + ".lock")
+
+
+def acquire_member_lock(round_number, member):
+    path = member_lock_path(round_number, member)
+    try:
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+    except FileExistsError:
+        print("round %d %-9s LOCKED: %s exists; no files written" % (round_number, member, path), file=sys.stderr)
+        return False
+    with os.fdopen(descriptor, "w", encoding="utf-8") as lock:
+        lock.write("pid=%d\n" % os.getpid())
+    return True
+
+
+def release_member_lock(round_number, member):
+    os.remove(member_lock_path(round_number, member))
+
+
+def run_member_round(round_number, member, split=False, lock_acquired=False):
+    if not lock_acquired and not acquire_member_lock(round_number, member):
+        return False
+    try:
+        if split:
+            return round4_split(member)
+        if round_number >= 6:
+            return signing_round(round_number, member)
+        run = {1: round1, 2: round2, 3: round3, 4: round4, 5: round5}[round_number]
+        return run(member)
+    finally:
+        release_member_lock(round_number, member)
 
 
 def main():
@@ -931,11 +1118,15 @@ def main():
     if mode == "round":
         round_number, member = int(sys.argv[2]), sys.argv[3]
         split = len(sys.argv) == 5 and sys.argv[4] == "split"
-        if len(sys.argv) > 5 or (len(sys.argv) == 5 and not split) or (split and round_number != 4):
+        lock_acquired = len(sys.argv) == 5 and sys.argv[4] == "locked"
+        if len(sys.argv) > 5 or (len(sys.argv) == 5 and not (split or lock_acquired)) or (split and round_number != 4):
             print("split is supported only as: round 4 <member> split", file=sys.stderr)
             return 2
-        run = round4_split if split else {1: round1, 2: round2, 3: round3, 4: round4, 5: round5}[round_number]
         if member == "local":
+            if round_number >= 6:
+                print("local advisory models support rounds 1 through 5 only", file=sys.stderr)
+                return 2
+            run = round4_split if split else {1: round1, 2: round2, 3: round3, 4: round4, 5: round5}[round_number]
             ok = True
             global call
             cloud_call = call
@@ -944,19 +1135,30 @@ def main():
                 ok = run(model.replace(":", "-")) and ok
             call = cloud_call
             return 0 if ok else 1
-        return 0 if run(member) else 1
+        if split:
+            return 0 if run_member_round(round_number, member, split=True) else 1
+        if lock_acquired:
+            return 0 if run_member_round(round_number, member, lock_acquired=True) else 1
+        return 0 if run_member_round(round_number, member) else 1
     if mode == "detach":
         round_number = int(sys.argv[2])
         for member in sys.argv[3:] or list(MEMBERS):
-            log = open(os.path.join(folder(round_number), member + ".log"), "w", encoding="utf-8")
-            subprocess.Popen([sys.executable, os.path.abspath(__file__), "round", str(round_number), member], stdout=log, stderr=subprocess.STDOUT,
-                             cwd=HERE, creationflags=0x00000008 | 0x00000200, close_fds=True)
+            if not acquire_member_lock(round_number, member):
+                return 1
+            try:
+                with open(os.path.join(folder(round_number), member + ".log"), "w", encoding="utf-8") as log:
+                    subprocess.Popen([sys.executable, os.path.abspath(__file__), "round", str(round_number), member, "locked"],
+                                     stdout=log, stderr=subprocess.STDOUT, cwd=HERE,
+                                     creationflags=0x00000008 | 0x00000200, close_fds=True)
+            except OSError:
+                release_member_lock(round_number, member)
+                raise
             print("round %d %-9s started" % (round_number, member))
         return 0
     if mode == "recheck":
         round_number = int(sys.argv[2])
-        if round_number != 4:
-            print("recheck supports round 4 only", file=sys.stderr)
+        if round_number < 4:
+            print("recheck supports rounds 4 and later", file=sys.stderr)
             return 2
         ok = True
         for member in sys.argv[3:] or list(MEMBERS):

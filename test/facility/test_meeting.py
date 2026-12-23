@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -96,6 +97,28 @@ ROUND5_B2_REPLY = "rewrite.mjs\n```js\n" + ROUND5_B2_SOURCE + "```\n"
 ROUND5_B3_REPLY = "sanitize.mjs\n```js\n" + ROUND5_B3_SOURCE + "```\n"
 ROUND5_MODULE_SOURCE = ROUND5_B1_SOURCE + ROUND5_B2_SOURCE + ROUND5_B3_SOURCE
 ROUND5_COMBINED_REPLY = ROUND5_DECISION_REPLY + "fake.mjs\n```js\n" + ROUND5_MODULE_SOURCE + "```\n"
+
+ROUND6_SPEC = """## A. Contract (normative)
+contract marker
+## I. Amendments after round 4 (v3)
+### I.6 Points the secretariat decided
+1. Earlier item.
+## J. Amendments after round 5 (v4)
+### J.1 A6 — blankness
+amendment marker
+### J.6 Points the secretariat decided
+1. First new item.
+2. Second new item.
+3. Third new item.
+"""
+ROUND6_DECISION_REPLY = """SIGNOFF approve
+J6 1 confirm
+END
+J6 2 confirm
+END
+J6 3 confirm
+END
+"""
 
 
 class Round4ParserTests(unittest.TestCase):
@@ -305,6 +328,89 @@ class Round5FlowTests(unittest.TestCase):
             self.assertFalse((round_dir / "fake.signoff.txt").exists())
             self.assertEqual((oracle_dir / "fake.mjs").read_bytes(), old_oracle)
             self.assertFalse((oracle_dir / "round4" / "fake.mjs").exists())
+
+
+class SigningRoundTests(unittest.TestCase):
+    def test_round6_prompt_reads_letter_and_item_count_from_spec(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "spec.md").write_text(ROUND6_SPEC, encoding="utf-8")
+            with patch.object(meeting, "HERE", temporary):
+                prompt = meeting.signing_prompt(6, "a")
+
+        self.assertIn("J6 1 confirm | object", prompt)
+        self.assertIn("J6 3 confirm | object", prompt)
+        self.assertNotIn("J6 4 confirm | object", prompt)
+        self.assertIn("section J as a whole", prompt)
+
+    def test_empty_round5_decision_stops_before_b1(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round5"
+            oracle_dir = Path(temporary) / "oracles"
+            round_dir.mkdir()
+            replies = [("", "EMPTY content (stop=max_tokens)")] * 4
+
+            usable, prompts = Round5FlowTests().run_round5(replies, round_dir, oracle_dir)
+
+            self.assertFalse(usable)
+            self.assertEqual(len(prompts), 1)
+            self.assertFalse((round_dir / "fake.split-b1.txt").exists())
+
+    def test_unusable_round5_decision_stops_before_b1(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round5"
+            oracle_dir = Path(temporary) / "oracles"
+            round_dir.mkdir()
+            replies = [("SIGNOFF maybe\n", "stop=end_turn")] * 4
+
+            usable, prompts = Round5FlowTests().run_round5(replies, round_dir, oracle_dir)
+
+            self.assertFalse(usable)
+            self.assertEqual(len(prompts), 1)
+            self.assertFalse((round_dir / "fake.split-b1.txt").exists())
+
+    def test_existing_member_lock_prevents_all_new_writes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round5"
+            round_dir.mkdir()
+            (round_dir / "fake.lock").write_text("held\n", encoding="utf-8")
+            with patch.object(meeting, "folder", return_value=str(round_dir)), patch.object(
+                    meeting, "round5", return_value=True) as run:
+                usable = meeting.run_member_round(5, "fake")
+
+            self.assertFalse(usable)
+            run.assert_not_called()
+            self.assertEqual([path.name for path in round_dir.iterdir()], ["fake.lock"])
+
+    def test_main_dispatches_round6(self):
+        with patch.object(sys, "argv", ["meeting.py", "round", "6", "fake"]), patch.object(
+                meeting, "run_member_round", return_value=True) as run:
+            result = meeting.main()
+
+        self.assertEqual(result, 0)
+        run.assert_called_once_with(6, "fake")
+
+    def test_main_allows_recheck6(self):
+        with patch.object(sys, "argv", ["meeting.py", "recheck", "6", "fake"]), patch.object(
+                meeting, "recheck", return_value=True) as check:
+            result = meeting.main()
+
+        self.assertEqual(result, 0)
+        check.assert_called_once_with(6, "fake")
+
+    def test_digest_round6_uses_dynamic_vote_kind(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            round_dir = Path(temporary) / "round6"
+            round_dir.mkdir()
+            (round_dir / "fake.json").write_text("[]", encoding="utf-8")
+            parsed = {"usable": True, "signoff": "approve", "oracle_filename": "fake.mjs", "vote_kind": "J6",
+                      "votes": [{"item": 2, "decision": "object", "reason": "Concrete case."}],
+                      "objections": []}
+            (round_dir / "fake.parse.json").write_text(json.dumps(parsed), encoding="utf-8")
+            with patch.object(meeting, "folder", return_value=str(round_dir)), patch(
+                    "sys.stdout", new_callable=io.StringIO) as output:
+                meeting.digest(6)
+
+        self.assertIn("J6.2 object", output.getvalue())
 
 
 class Round5ParserTests(unittest.TestCase):
