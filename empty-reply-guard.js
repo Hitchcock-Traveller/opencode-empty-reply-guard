@@ -75,8 +75,33 @@ function partType(part) {
   return typeof part?.type === "string" ? part.type.toLowerCase() : "";
 }
 
+/**
+ * Blank or not — contract A1 (v3) (exam/facility/spec.md, I.1). A string is blank when it is empty or when every one
+ * of its code units is one of U+0009..U+000D, U+0020, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F,
+ * U+205F, U+3000, U+FEFF (the list of B7) — the set `trim()` removes, so the answer is the one
+ * `value.trim().length > 0` gave. It is computed without any method call: a code unit is read by index, which is a
+ * property of the string itself and is not looked up on a prototype, so no module (C7) can make the test throw or
+ * change its answer (R4-M-H.1).
+ */
 function nonEmpty(value) {
-  return typeof value === "string" && value.trim().length > 0;
+  if (typeof value !== "string") return false;
+  for (let i = 0; i < value.length; i += 1) {
+    const unit = value[i];
+    const blank =
+      (unit >= "\u0009" && unit <= "\u000D") ||
+      unit === "\u0020" ||
+      unit === "\u00A0" ||
+      unit === "\u1680" ||
+      (unit >= "\u2000" && unit <= "\u200A") ||
+      unit === "\u2028" ||
+      unit === "\u2029" ||
+      unit === "\u202F" ||
+      unit === "\u205F" ||
+      unit === "\u3000" ||
+      unit === "\uFEFF";
+    if (!blank) return true;
+  }
+  return false;
 }
 
 function isToolType(type) {

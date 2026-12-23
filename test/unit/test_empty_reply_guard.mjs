@@ -251,6 +251,35 @@ test("malformed input never throws and is left alone (fail open)", () => {
   assert.equal(input[5].parts, frozenParts);
 });
 
+test("contract A1 (v3): an empty assistant message is removed while String.prototype.trim throws on every read", () => {
+  // R4-M-H.1 (exam/facility/spec.md, I.1): a module may replace String.prototype.trim by an accessor that throws
+  // TypeError on every read. Blankness is defined by the code units alone, so the message is removed all the same.
+  // trim is restored before anything is asserted: a failing assertion formats its message, and that may call trim.
+  const trimDescriptor = Object.getOwnPropertyDescriptor(String.prototype, "trim");
+  const input = [message("a", "assistant", [{ id: "s1", type: "step-start" }, { id: "t1", type: "text", text: "" }])];
+  let report = null;
+  let escaped = null;
+  try {
+    Object.defineProperty(String.prototype, "trim", {
+      configurable: true,
+      get() {
+        throw new TypeError("String.prototype.trim was read");
+      },
+    });
+    try {
+      report = sanitizeMessages(input);
+    } catch (error) {
+      escaped = error;
+    }
+  } finally {
+    Object.defineProperty(String.prototype, "trim", trimDescriptor);
+  }
+  assert.equal("  x  ".trim(), "x", "String.prototype.trim is restored");
+  assert.equal(escaped, null, "nothing escapes sanitizeMessages");
+  assert.deepEqual(input, [], "the empty assistant message is removed although trim throws");
+  assert.deepEqual(report.removed.map((item) => item.id), ["a"]);
+});
+
 // ---------- the hook, called exactly the way opencode calls it ----------
 
 test("hook: in-place sanitizing, returns the same output object, sparse and complete logging", async () => {
