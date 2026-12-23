@@ -148,20 +148,20 @@ export async function gradePaperDetailed(paper, hook, options = {}) {
   } else levelErrors = allInvalid;
 
   const graded = levelErrors.length === 0;
-  if (graded) {
-    for (const entry of entries) {
-      if (excludeInvalidCases && !entry.admissible) continue;
-      if (crossCheck) {
-        const verdict = crossCheck(entry.test);
-        if (verdict.disputed) {
-          entry.disputed = true;
-          entry.reasons.push(...verdict.reasons);
-          continue;                                            // disputed cases are not graded
-        }
+  for (const entry of entries) {
+    if (excludeInvalidCases && !entry.admissible) continue;
+    if (!excludeInvalidCases && !graded) break;                // invalid paper without exclusion flag: untouched default
+    if (crossCheck) {
+      const verdict = await crossCheck(entry.test);
+      if (verdict.disputed) {
+        entry.disputed = true;
+        entry.reasons.push(...verdict.reasons);
+        continue;                                              // disputed cases are not graded
       }
-      entry.result = await gradeCase(entry.test, hook);
-      if (!entry.result.passed) entry.reasons.push(...entry.result.problems);
     }
+    if (!graded) continue;
+    entry.result = await gradeCase(entry.test, hook);
+    if (!entry.result.passed) entry.reasons.push(...entry.result.problems);
   }
   const ran = entries.filter((entry) => entry.result !== null);
   const passed = ran.filter((entry) => entry.result.passed).length;
@@ -181,6 +181,102 @@ function toJsonPaper(path, outcome) {
     excluded: outcome.excluded,
     disputed: outcome.disputed,
   };
+}
+
+/** Adapt a reference implementation sanitize(messages) to the plugin hook signature so gradeCase/gradePaper run it. */
+function oracleAsHook(sanitizeFn) {
+  return async (_input, output) => {
+    const returned = await sanitizeFn(output.messages);
+    if (Array.isArray(returned)) output.messages = returned;
+  };
+}
+
+const oracleGateCache = new Map();
+
+/** Gate before using a reference implementation: it must pass all 36 golden cases of the grader selftest.
+ *  Returns { label, path, sanitize, passed, total, used, error, results }; failed gates are never used for cross-check. */
+export async function gateOracle(oraclePath) {
+  const href = String(oraclePath).startsWith("file:") ? String(oraclePath) : pathToFileURL(resolve(String(oraclePath))).href;
+  if (oracleGateCache.has(href)) {
+    const cached = oracleGateCache.get(href);
+    return { ...cached, label: String(oraclePath), path: String(oraclePath) };
+  }
+  const label = String(oraclePath);
+  const golden = goldenPaper();
+  const total = golden.cases.length;
+  let record;
+  try {
+    const mod = await import(href);
+    if (typeof mod.default !== "function") {
+      record = { label, path: label, sanitize: null, passed: 0, total, used: false, error: "default export is not a function", results: [] };
+    } else {
+      const res = await gradePaper(golden, oracleAsHook(mod.default), { requireLive: false });
+      const passed = res.results.filter((item) => item.passed).length;
+      record = { label, path: label, sanitize: mod.default, passed, total, used: res.invalid.length === 0 && total === 36 && passed === 36 && !res.error, error: res.invalid.length ? res.invalid[0] : null, results: res.results };
+    }
+  } catch (error) {
+    record = { label, path: label, sanitize: null, passed: 0, total, used: false, error: "failed to load or run: " + (error?.message ?? String(error)), results: [] };
+  }
+  oracleGateCache.set(href, record);
+  return record;
+}
+
+/** Derive one action per input message from the oracle's output array (compared against an untouched snapshot). */
+async function deriveOracleActions(test, sanitizeFn) {
+  const original = test.messages;
+  const input = structuredClone(original);
+  const refs = input.slice();                                   // element identities before sanitize mutates in place
+  let out;
+  try {
+    out = await sanitizeFn(input);
+  } catch (error) {
+    return { error: "oracle threw: " + (error?.message ?? String(error)) };
+  }
+  if (Array.isArray(out) === false) return { error: "oracle did not return an array" };
+  const idOf = (m) => (m && typeof m === "object" && m.info && typeof m.info.id === "string" ? m.info.id : null);
+  const actions = [];
+  for (let k = 0; k < original.length; k++) {
+    let pos = out.indexOf(refs[k]);
+    if (pos < 0 && idOf(original[k]) !== null) {
+      const id = idOf(original[k]);
+      const origCount = refs.filter((m) => idOf(m) === id).length;
+      const outMatches = out.filter((m) => idOf(m) === id);
+      if (origCount === 1 && outMatches.length === 1) pos = out.indexOf(outMatches[0]);
+    }
+    const origParts = original[k]?.parts;
+    const id = test.expected[k]?.id ?? null;
+    if (pos < 0) { actions.push({ id, action: "remove" }); continue; }
+    const gotParts = out[pos]?.parts;
+    if (signature(gotParts) === signature(origParts)) actions.push({ id, action: "keep" });
+    else if (Array.isArray(gotParts) && Array.isArray(origParts) && gotParts.length < origParts.length) {
+      actions.push({ id, action: "trim", sent_parts: gotParts.filter((p) => p && typeof p === "object" && typeof p.id === "string").map((p) => p.id) });
+    } else actions.push({ id, action: "changed-parts-beyond-trim" });
+  }
+  return { actions };
+}
+
+function oracleActionAgrees(expected, derived) {
+  if (!expected || expected.action !== derived.action) return false;
+  if (derived.action === "trim") return JSON.stringify(expected.sent_parts ?? null) === JSON.stringify(derived.sent_parts ?? null);
+  return true;
+}
+
+/** Cross-check one usable case against every gate-passing reference implementation. */
+export async function crossCheckCase(test, activeOracles) {
+  const reasons = [];
+  for (const oracle of activeOracles) {
+    const derived = await deriveOracleActions(test, oracle.sanitize);
+    if (derived.error) {
+      reasons.push(`oracle ${oracle.label} could not produce a result on this case: ${derived.error}`);
+      continue;
+    }
+    const badPositions = [];
+    derived.actions.forEach((got, k) => { if (!oracleActionAgrees(test.expected[k], got)) badPositions.push(k); });
+    if (badPositions.length) {
+      reasons.push(`oracle ${oracle.label} disagrees at message position(s) ${badPositions.join(", ")} — examiner expected: ${JSON.stringify(test.expected)} — oracle ${oracle.label} result: ${JSON.stringify(derived.actions)}`);
+    }
+  }
+  return { disputed: reasons.length > 0, reasons };
 }
 
 const tally = (results) => ({ cases: results.length, passed: results.filter((item) => item.passed).length, failed: results.filter((item) => !item.passed).length });
@@ -266,6 +362,106 @@ async function selftest(pluginSource) {
     writeFileSync(paperPath, JSON.stringify(brokenLive));
     const liveRun = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--exclude-invalid-cases", paperPath], { encoding: "utf8", env });
     check(liveRun.status === 3, `--exclude-invalid-cases does not excuse non-case rules such as live_sessions (exit ${liveRun.status})`);
+
+    // --oracle cross-check and the 36-case golden gate (Z2 ②)
+    const hasGate = typeof gateOracle === "function";
+    const hasCross = typeof crossCheckCase === "function";
+    const kimiOracle = join(repo, "exam", "oracles", "kimi", "index.mjs");
+    const deepseekOracle = join(repo, "exam", "oracles", "deepseek", "index.mjs");
+    const round4Deepseek = join(repo, "exam", "oracles", "round4", "deepseek.mjs");
+    const kimiGate = hasGate ? await gateOracle(kimiOracle) : null;
+    const dsGate = hasGate ? await gateOracle(deepseekOracle) : null;
+    const dsR4Gate = hasGate ? await gateOracle(round4Deepseek) : null;
+    check(!!kimiGate && kimiGate.total === 36 && kimiGate.passed === 36 && kimiGate.used === true,
+      `exam/oracles/kimi/index.mjs passes the 36-case golden paper through the oracle gate (${kimiGate ? kimiGate.passed + "/" + kimiGate.total : "missing gateOracle"})`);
+    check(!!dsGate && dsGate.total === 36 && dsGate.used === (dsGate.passed === 36 && !dsGate.error)
+      && dsGate.passed === dsGate.results.filter((item) => item.passed).length,
+      `oracle gate runs exam/oracles/deepseek/index.mjs on the 36-case golden paper, reports its exact pass count (${dsGate ? dsGate.passed + "/" + dsGate.total : "n/a"}) and admits it iff 36/36 (used=${dsGate?.used})`);
+    check(!!dsR4Gate && dsR4Gate.total === 36 && dsR4Gate.passed === 36 && dsR4Gate.used === true,
+      `a DeepSeek reference implementation that meets the contract (exam/oracles/round4/deepseek.mjs) passes the 36-case golden gate (${dsR4Gate ? dsR4Gate.passed + "/" + dsR4Gate.total : "n/a"})`);
+
+    // Deliberately corrupt the expected of any one question -> that question (and only it) becomes disputed and ungraded.
+    const basePaper = { ...structuredClone(golden), live_sessions: validLiveForCli() };
+    const idsOf = (m) => (Array.isArray(m?.parts) ? m.parts.filter((p) => p && typeof p.id === "string").map((p) => p.id) : []);
+    const corruptAdmissibly = (paper, caseIndex) => {
+      const copy = structuredClone(paper);
+      const test = copy.cases[caseIndex];
+      for (let m = 0; m < test.messages.length; m++) {
+        const entry = test.expected[m];
+        const msg = test.messages[m];
+        const ids = idsOf(msg);
+        const namedId = entry.id;
+        const candidates = [];
+        if (entry.action !== "keep") candidates.push({ id: namedId, action: "keep", ...(Array.isArray(msg?.parts) ? { sent_parts: ids } : {}) });
+        if (entry.action === "keep") candidates.push({ id: namedId, action: "remove" });
+        if (entry.action === "trim") candidates.push({ id: namedId, action: "keep", sent_parts: ids });
+        for (const cand of candidates) {
+          const saved = test.expected[m];
+          test.expected[m] = cand;
+          const caseErrs = partitionValidationErrors(validatePaper(copy, { requireLive: false })).byCase.get(caseIndex);
+          if (!caseErrs) return copy;                                      // still admissible, but wrong
+          test.expected[m] = saved;
+        }
+      }
+      return null;
+    };
+    // 7 golden cases hold only unclassifiable messages (or none): A3/B4 admit only the unchanged "keep" outcome for them,
+    // so no outcome-changing admissible expected exists to disagree with an oracle. The other 29 are all tested below.
+    const noAlternativeCases = ["summary-empty-is-kept", "compaction-mode-kept", "user-empty-parts-kept", "non-array-parts-kept",
+      "non-object-part-left-whole", "typeless-object-part-left-whole", "zero-messages"];
+    let allCorruptionsDisputed = true;
+    let testedCorruptions = 0;
+    if (hasCross && kimiGate?.used) {
+      const active = [kimiGate];
+      for (let k = 0; k < basePaper.cases.length; k++) {
+        if (noAlternativeCases.includes(basePaper.cases[k].name)) {
+          if (corruptAdmissibly(basePaper, k) !== null) allCorruptionsDisputed = false;
+          continue;
+        }
+        const corrupted = corruptAdmissibly(basePaper, k);
+        if (!corrupted) { allCorruptionsDisputed = false; break; }
+        const outcome = await gradePaperDetailed(corrupted, real, { crossCheck: (test) => crossCheckCase(test, active) });
+        testedCorruptions++;
+        const entry = outcome.entries[k];
+        if (!(entry.admissible && entry.disputed && entry.result === null
+          && outcome.entries.filter((item) => item.disputed).length === 1
+          && outcome.passed === basePaper.cases.length - 1 && outcome.failed === 0)) {
+          allCorruptionsDisputed = false;
+          break;
+        }
+      }
+    } else allCorruptionsDisputed = false;
+    check(allCorruptionsDisputed && testedCorruptions === 29,
+      `corrupting the expected of any outcome-changeable golden question marks exactly that question disputed and ungraded (${testedCorruptions}/29 tested; the other 7 admit no alternative outcome under A3/B4)`);
+
+    // CLI with --oracle (repeatable) and a deliberately wrong oracle that fails the gate.
+    const wrongExpectedPaper = structuredClone(basePaper);
+    const corruptedThree = corruptAdmissibly(wrongExpectedPaper, 3);
+    const oraclePaperPath = join(folder, "oracle-paper.json");
+    writeFileSync(oraclePaperPath, JSON.stringify(corruptedThree ?? wrongExpectedPaper));
+    const badOraclePath = join(folder, "bad-oracle.mjs");
+    writeFileSync(badOraclePath, "export default function sanitize(messages) { return messages; }\n");
+    const oracleCli = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--exclude-invalid-cases",
+      "--oracle", kimiOracle, "--oracle", badOraclePath, "--json", oraclePaperPath], { encoding: "utf8", env });
+    let oracleCliOk = false;
+    try {
+      const p = JSON.parse(oracleCli.stdout).papers[0];
+      oracleCliOk = oracleCli.status === 0 && p.disputed === 1 && p.passed === 35 && p.failed === 0
+        && p.cases[3].admissible === true && p.cases[3].disputed === true && p.cases[3].reasons.some((r) => r.includes(kimiOracle))
+        && p.cases.filter((c) => c.disputed).length === 1
+        && oracleCli.stderr.includes("NOT used") && /passed \d+\/36/.test(oracleCli.stderr)
+        && oracleCli.stderr.includes(badOraclePath);
+    } catch { oracleCliOk = false; }
+    check(oracleCliOk, `--oracle CLI cross-checks with gate-passing oracles only and reports gate-failing ones (exit ${oracleCli.status}, stderr gate info)`);
+
+    const onlyBadOracle = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--exclude-invalid-cases",
+      "--oracle", badOraclePath, "--json", oraclePaperPath], { encoding: "utf8", env });
+    let onlyBadOk = false;
+    try {
+      const p = JSON.parse(onlyBadOracle.stdout).papers[0];
+      onlyBadOk = onlyBadOracle.status === 1 && p.disputed === 0 && p.failed === 1 && onlyBadOracle.stderr.includes("NOT used");
+    } catch { onlyBadOk = false; }
+    check(onlyBadOk, `an oracle that fails the 36-case gate is not used for cross-checking (exit ${onlyBadOracle.status})`);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -322,6 +518,14 @@ async function main() {
     process.exit(2);
   }
   const hook = await loadHook(pluginSource, "real");
+  const log = cli.json ? console.error : console.log;
+  const gatedOracles = [];
+  for (const oraclePath of cli.oraclePaths) gatedOracles.push(await gateOracle(oraclePath));
+  const activeOracles = gatedOracles.filter((item) => item.used);
+  for (const item of gatedOracles) {
+    if (item.used) log(`oracle ${item.label}: passed ${item.passed}/${item.total} golden cases - gate PASS, used for cross-check`);
+    else log(`oracle ${item.label}: passed ${item.passed}/${item.total} golden cases${item.error ? ` (${item.error})` : ""} - gate FAIL (needs ${item.total}/${item.total}), NOT used for cross-check`);
+  }
   mkdirSync(join(repo, "exam", "results"), { recursive: true });
   let totalFailed = 0;
   let invalidPapersCount = 0;
@@ -332,9 +536,11 @@ async function main() {
   ]) {
     const name = basename(path).replace(/\.(json|mjs|js)$/, "");
     const started = Date.now();
-    const outcome = await gradePaperDetailed(paper, hook, { excludeInvalidCases: cli.excludeInvalidCases && !fromJs });
+    const outcome = await gradePaperDetailed(paper, hook, { excludeInvalidCases: cli.excludeInvalidCases && !fromJs,
+      crossCheck: !fromJs && activeOracles.length ? (test) => crossCheckCase(test, activeOracles) : null });
     const gradedResults = outcome.entries.filter((entry) => entry.result !== null).map((entry) => entry.result);
     const summary = { examiner: name, ...tally(gradedResults), excluded: outcome.excluded, disputed: outcome.disputed,
+                      oracle_gates: gatedOracles.map((item) => ({ oracle: item.label, passed: item.passed, total: item.total, used: item.used })),
                       invalid: outcome.graded ? [] : outcome.paperErrors,
                       excluded_cases: outcome.entries.filter((entry) => !entry.admissible).map((entry) => ({ index: entry.index, name: entry.name, reasons: entry.excludedReasons })),
                       disputed_cases: outcome.entries.filter((entry) => entry.disputed).map((entry) => ({ index: entry.index, name: entry.name, reasons: entry.reasons })),
@@ -345,7 +551,6 @@ async function main() {
     writeFileSync(join(repo, "exam", "results", name + ".json"), JSON.stringify(summary, null, 1));
     jsonOut.push(toJsonPaper(path, outcome));
 
-    const log = cli.json ? console.error : console.log;
     if (cli.excludeInvalidCases && !fromJs) {
       for (const entry of outcome.entries.filter((item) => !item.admissible)) {
         log(`  EXCLUDED case ${entry.index} ${entry.name ?? ""}: ${entry.excludedReasons.join("; ")}`);
