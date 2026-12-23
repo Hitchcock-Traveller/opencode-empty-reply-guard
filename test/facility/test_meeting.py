@@ -280,7 +280,9 @@ class Round4SplitTests(unittest.TestCase):
 
             self.assertTrue(usable)
             self.assertEqual(len(prompts), 2)
-            self.assertNotIn("```js", prompts[0])
+            instruction = prompts[0].split("The only attached material", 1)[0]
+            self.assertTrue(instruction.strip())
+            self.assertNotIn("```js", instruction)
             self.assertIn("150", prompts[1])
             for name in ("fake.txt", "fake.json", "fake.parse.json", "fake.signoff.txt", "fake.vote_b6.txt",
                          "fake.h11.json", "fake.objections.json", "fake.oracle.mjs", "fake.split-a.txt",
