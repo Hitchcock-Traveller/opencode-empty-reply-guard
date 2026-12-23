@@ -231,6 +231,25 @@ test("non-empty reasoning alone, signed empty reasoning and unknown part types a
   assert.equal(seq(twoSteps.parts), "Sr");
 });
 
+test("contract: a part whose type is the empty string is an unknown type, hence content (found by a blind examiner)", () => {
+  // The contract lists as never content-bearing only parts with a MISSING or NON-STRING type; '' is a string,
+  // so it falls under 'unknown types are assumed to be content'.
+  assert.equal(hasEffectiveContent({ type: "" }), true);
+  assert.equal(hasEffectiveContent({ type: "" , text: "" }), true);
+  const onlyEmptyType = message("a27", "assistant", [{ type: "step-start" }, { type: "", text: "" }, { type: "step-finish" }]);
+  assert.equal(sanitizeAssistantMessage(onlyEmptyType), null);
+});
+
+test("contract A1: part types are case-sensitive — \"TEXT\" is an unknown type, hence content (MiniMax paper Q15)", () => {
+  // The contract table lists lowercase `text` only; a part of type "TEXT" is not in the table, so it is content.
+  assert.equal(hasEffectiveContent({ id: "p", type: "TEXT", text: "" }), true);
+  const kept = [message("a", "assistant", [{ id: "p", type: "TEXT", text: "" }])];
+  assert.deepEqual(ids(filterEmptyAssistantMessages(kept)), ["a"]);
+  // Control: lowercase "text" with empty text still has no content and the message is removed.
+  const removed = [message("b", "assistant", [{ id: "p", type: "text", text: "" }])];
+  assert.deepEqual(filterEmptyAssistantMessages(removed), []);
+});
+
 test("compaction summary messages are never touched", () => {
   const emptySummary = message("a", "assistant", [], { summary: true, mode: "compaction" });
   assert.equal(sanitizeAssistantMessage(emptySummary), null);
@@ -249,6 +268,29 @@ test("malformed input never throws and is left alone (fail open)", () => {
   assert.equal(report.scanned, 6);
   assert.equal(report.removed.length + report.trimmed.length, 0);
   assert.equal(input[5].parts, frozenParts);
+});
+
+test("contract A3: a message with an element that is not an object with a string type is left as a whole", () => {
+  // Decided unanimously by the review board (exam/facility/spec.md): such a message cannot be classified.
+  const S = { type: "step-start" };
+  const nonObject = message("a", "assistant", [S, 42, { type: "step-finish" }, S, { type: "reasoning", text: "" }, S, { type: "text", text: "x" }]);
+  assert.equal(sanitizeAssistantMessage(nonObject), null);
+  assert.equal(nonObject.parts.length, 7, "not even its empty step is touched");
+  assert.equal(sanitizeAssistantMessage(message("b", "assistant", [S, { id: "p", foo: 1 }, { type: "step-finish" }])), null);
+  assert.equal(sanitizeAssistantMessage(message("c", "assistant", [{ type: 7 }]), ) ?? null, null);
+  assert.equal(sanitizeAssistantMessage(message("d", "assistant", null)) ?? null, null);
+  const messages = [message("u", "user", [{ type: "text", text: "q" }]), nonObject, message("e", "assistant", [])];
+  const report = sanitizeMessages(messages);
+  assert.deepEqual(report.removed.map((item) => item.id), ["e"], "the other messages are still processed");
+  assert.equal(messages[1], nonObject);
+});
+
+test("contract A6: a message whose inspection throws is left unchanged while the others are processed", () => {
+  const bomb = { info: { id: "boom", role: "assistant" }, get parts() { throw new Error("boom"); } };
+  const messages = [bomb, message("e", "assistant", [])];
+  const report = sanitizeMessages(messages);
+  assert.deepEqual(report.removed.map((item) => item.id), ["e"]);
+  assert.deepEqual(messages, [bomb]);
 });
 
 test("contract A1 (v3): an empty assistant message is removed while String.prototype.trim throws on every read", () => {

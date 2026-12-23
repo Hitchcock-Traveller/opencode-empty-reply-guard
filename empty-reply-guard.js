@@ -12,8 +12,10 @@
  * What it enforces, mechanically, right before every model call (request only, nothing is deleted from storage):
  *   1. An assistant message whose steps carry no content at all is left out of the request.
  *   2. Inside an assistant message, every step that carries no content (an aborted attempt) is left out.
- *   3. Kept untouched: any step with text, a tool call, non-empty or signed reasoning, or a part type this
- *      plugin does not know; compaction summary messages; every user message.
+ *   3. Kept untouched: any step with text, a tool call, a file, non-empty or signed reasoning, or a part type this
+ *      plugin does not know (the empty string included); every message that cannot be classified — not an assistant
+ *      message, a compaction summary, parts missing or not an array, or an element that is not an object with a
+ *      string type; and anything that throws while being inspected.
  *
  * Hook contract (opencode 1.19.5, read from the binary): "experimental.chat.messages.transform" is triggered
  * with (input = {}, output = { messages }) just before the stored messages are converted for the provider
@@ -72,7 +74,7 @@ function writeLog(level, sessionID, messageID, reason) {
 }
 
 function partType(part) {
-  return typeof part?.type === "string" ? part.type.toLowerCase() : "";
+  return typeof part?.type === "string" ? part.type : "";
 }
 
 /**
@@ -127,9 +129,9 @@ function hasEffectiveContent(part) {
   if (type === "reasoning" || type === "step-reasoning" || type.startsWith("reasoning-") || type.startsWith("reasoning_")) {
     return nonEmpty(part.text) || isSigned(part);
   }
-  if (isToolType(type)) return true;
+  if (isToolType(type) || type === "file") return true;
   if (INERT_TYPES.has(type)) return false;
-  return type !== "";
+  return true;                 // any other type is content — also the empty string, which is a string (contract A1)
 }
 
 /** Split assistant parts into steps at each step-start; parts before the first one form an implicit step. */
@@ -169,6 +171,8 @@ function sanitizeAssistantMessage(message) {
   if (parts.length === 0) {
     return { action: "remove", reason: "empty_parts", removedSteps: 0, removedParts: 0 };
   }
+  // A message with an element that is not an object with a string type cannot be classified: it is left as a whole.
+  if (!parts.every((part) => part && typeof part === "object" && typeof part.type === "string")) return null;
   const steps = splitSteps(parts);
   const live = steps.filter((step) => step.effective);
   if (live.length === 0) {
