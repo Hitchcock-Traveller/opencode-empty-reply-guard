@@ -620,33 +620,51 @@ class MiniMaxRequestTests(unittest.TestCase):
         self.assertIn("### J.1 A6", prompt)
         self.assertIn("### J.6 Points the secretariat decided", prompt)
 
-    def test_minimax_implementation_contains_current_hook_sections(self):
+    def test_minimax_implementation_b1_uses_classification_sections(self):
         with tempfile.TemporaryDirectory() as temporary:
             Path(temporary, "spec.md").write_text(ROUND6_SPEC, encoding="utf-8")
             with patch.object(meeting, "HERE", temporary):
                 prompt = meeting.signing_prompt(6, "b1", member="minimax")
 
-        required_markers = (
-            "contract marker",
-            "A6 marker",
-            "value signature marker",
-            "blankness marker",
-            "later A6 marker",
-            "result marker",
-            "later value signature marker",
-            "amendment marker",
-            "signature rules marker",
-            "supported values marker",
-        )
-        for marker in required_markers:
-            with self.subTest(marker=marker):
-                self.assertIn(marker, prompt)
-        self.assertNotIn("unrelated interface marker", prompt)
-        self.assertNotIn("record marker", prompt)
-        self.assertNotIn("signature audit marker", prompt)
-        self.assertNotIn("module rules marker", prompt)
-        self.assertNotIn("later unrelated marker", prompt)
+        for marker in ("contract marker", "A6 marker", "blankness marker"):
+            self.assertIn(marker, prompt)
+        for marker in ("value signature marker", "later A6 marker", "result marker",
+                       "later value signature marker", "amendment marker", "signature rules marker",
+                       "supported values marker", "unrelated interface marker", "later unrelated marker"):
+            self.assertNotIn(marker, prompt)
+
+    def test_minimax_implementation_b2_includes_j4_but_not_j5(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "spec.md").write_text(ROUND6_SPEC, encoding="utf-8")
+            with patch.object(meeting, "HERE", temporary):
+                prompt = meeting.signing_prompt(6, "b2", previous=(ROUND5_B1_REPLY,), member="minimax")
+
+        for marker in ("contract marker", "A6 marker", "value signature marker",
+                       "later A6 marker", "result marker", "signature rules marker"):
+            self.assertIn(marker, prompt)
+        for marker in ("blankness marker", "later value signature marker", "amendment marker",
+                       "supported values marker", "unrelated interface marker", "later unrelated marker"):
+            self.assertNotIn(marker, prompt)
+        self.assertIn("### J.4 H.3", prompt)
+        self.assertNotIn("### J.5 C7", prompt)
         self.assertNotIn("### J.6 Points", prompt)
+        self.assertIn(ROUND5_B1_REPLY, prompt)
+
+    def test_minimax_implementation_b3_uses_main_function_sections_and_prior_fragments(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "spec.md").write_text(ROUND6_SPEC, encoding="utf-8")
+            with patch.object(meeting, "HERE", temporary):
+                prompt = meeting.signing_prompt(6, "b3", previous=(ROUND5_B1_REPLY, ROUND5_B2_REPLY),
+                                                member="minimax")
+
+        for marker in ("contract marker", "A6 marker", "later A6 marker", "result marker"):
+            self.assertIn(marker, prompt)
+        for marker in ("value signature marker", "blankness marker", "later value signature marker",
+                       "amendment marker", "signature rules marker", "supported values marker",
+                       "unrelated interface marker", "later unrelated marker"):
+            self.assertNotIn(marker, prompt)
+        self.assertIn(ROUND5_B1_REPLY, prompt)
+        self.assertIn(ROUND5_B2_REPLY, prompt)
 
     def test_attempts_use_env_timeout_and_log_start_end_duration_and_failures(self):
         replies = [(None, "TimeoutError: read timed out"), ("OK", "stop=end_turn")]
