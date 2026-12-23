@@ -154,6 +154,29 @@ J6 3 confirm
 END
 """
 
+ROUND6_CHUNK_BALLOT = """### J.6 Points the secretariat decided
+
+Chunked ballot introduction.
+1. J.1: Alpha ballot text.
+2. J.1: Beta ballot text.
+3. J.2: Gamma ballot text.
+4. J.2: Delta ballot text.
+5. J.3: Epsilon ballot text.
+6. J.4: Zeta ballot text.
+7. J.4, J.5: Eta ballot text.
+8. J.5: Theta ballot text.
+9. J.3: Iota ballot text.
+10. J.4: Kappa ballot text.
+11. J.7: Lambda ballot text.
+
+"""
+ROUND6_CHUNK_SPEC = (ROUND6_SPEC[:ROUND6_SPEC.index("### J.6")] + ROUND6_CHUNK_BALLOT
+                     + ROUND6_SPEC[ROUND6_SPEC.index("### J.7"):])
+
+
+def round6_chunk_reply(first, last):
+    return "\n".join("J6 %d confirm\nEND" % item for item in range(first, last + 1)) + "\n"
+
 
 class Round4ParserTests(unittest.TestCase):
     def test_fake_reply_parses_all_five_required_products(self):
@@ -451,22 +474,141 @@ class SigningRoundTests(unittest.TestCase):
         self.assertIn("J6.2 object", output.getvalue())
 
 
+class MiniMaxChunkFlowTests(unittest.TestCase):
+    def run_round(self, replies, spec_dir, round_dir, oracle_dir):
+        prompts = []
+
+        def fake_call(_member, prompt, **_kwargs):
+            if not replies:
+                raise AssertionError("cached answers must prevent new requests")
+            text, status = replies[len(prompts)]
+            prompts.append(prompt)
+            return text, status
+
+        with patch.object(meeting, "HERE", str(spec_dir)), patch.object(
+                meeting, "call", side_effect=fake_call), patch.object(
+                meeting, "folder", return_value=str(round_dir)), patch.object(meeting, "ORACLES", str(oracle_dir)):
+            usable = meeting.signing_round(6, "minimax")
+        return usable, prompts
+
+    def make_directories(self, temporary):
+        spec_dir = Path(temporary)
+        (spec_dir / "spec.md").write_text(ROUND6_CHUNK_SPEC, encoding="utf-8")
+        round_dir = spec_dir / "round6"
+        oracle_dir = spec_dir / "oracles"
+        round_dir.mkdir()
+        return spec_dir, round_dir, oracle_dir
+
+    def test_three_chunks_and_signoff_parse_as_one_complete_decision(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            spec_dir, round_dir, oracle_dir = self.make_directories(temporary)
+            chunks = [round6_chunk_reply(1, 5), round6_chunk_reply(6, 10), round6_chunk_reply(11, 11)]
+            replies = [(text, "stop=end_turn") for text in chunks]
+            replies += [("SIGNOFF approve\n", "stop=end_turn"), (ROUND5_B1_REPLY, "stop=end_turn"),
+                        (ROUND5_B2_REPLY, "stop=end_turn"), (ROUND5_B3_REPLY, "stop=end_turn")]
+
+            usable, prompts = self.run_round(replies, spec_dir, round_dir, oracle_dir)
+
+            self.assertTrue(usable)
+            self.assertEqual(len(prompts), 7)
+            for prompt in prompts[:3]:
+                self.assertNotIn("SIGNOFF approve | object", prompt)
+            self.assertIn("SIGNOFF approve | object", prompts[3])
+            self.assertIn("J6 1 confirm", prompts[3])
+            self.assertIn("J6 11 confirm", prompts[3])
+            parsed = json.loads((round_dir / "minimax.parse.json").read_text(encoding="utf-8"))
+            self.assertTrue(parsed["usable"], parsed["errors"])
+            self.assertEqual(parsed["signoff"], "approve")
+            self.assertEqual([vote["item"] for vote in parsed["votes"]], list(range(1, 12)))
+            for index, chunk in enumerate(chunks, 1):
+                path = round_dir / ("minimax.split-a-chunk%d.txt" % index)
+                self.assertEqual(path.read_text(encoding="utf-8"), chunk)
+            self.assertEqual((round_dir / "minimax.split-a-signoff.txt").read_text(encoding="utf-8"),
+                             "SIGNOFF approve\n")
+
+            cached_usable, cached_prompts = self.run_round([], spec_dir, round_dir, oracle_dir)
+            self.assertTrue(cached_usable)
+            self.assertEqual(cached_prompts, [])
+
+    def test_missing_chunk_is_unusable_and_rerun_reuses_received_chunks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            spec_dir, round_dir, oracle_dir = self.make_directories(temporary)
+            first_chunk = round6_chunk_reply(1, 5)
+            replies = [(first_chunk, "stop=end_turn"), ("", "EMPTY content (stop=max_tokens)")]
+
+            usable, prompts = self.run_round(replies, spec_dir, round_dir, oracle_dir)
+
+            self.assertFalse(usable)
+            self.assertEqual(len(prompts), 2)
+            parsed = json.loads((round_dir / "minimax.parse.json").read_text(encoding="utf-8"))
+            self.assertFalse(parsed["usable"])
+            self.assertTrue(any("J6 must contain items 1 through 11" in error for error in parsed["errors"]))
+            self.assertTrue(any("SIGNOFF must occur once" in error for error in parsed["errors"]))
+            self.assertEqual((round_dir / "minimax.split-a-chunk1.txt").read_text(encoding="utf-8"), first_chunk)
+            self.assertFalse((round_dir / "minimax.split-a-signoff.txt").exists())
+            self.assertFalse((round_dir / "minimax.split-b1.txt").exists())
+
+            remaining = [(round6_chunk_reply(6, 10), "stop=end_turn"),
+                         (round6_chunk_reply(11, 11), "stop=end_turn"),
+                         ("SIGNOFF approve\n", "stop=end_turn"), (ROUND5_B1_REPLY, "stop=end_turn"),
+                         (ROUND5_B2_REPLY, "stop=end_turn"), (ROUND5_B3_REPLY, "stop=end_turn")]
+            rerun_usable, rerun_prompts = self.run_round(remaining, spec_dir, round_dir, oracle_dir)
+
+            self.assertTrue(rerun_usable)
+            self.assertEqual(len(rerun_prompts), 6)
+            self.assertIn("J6 6 confirm | object", rerun_prompts[0])
+            self.assertNotIn("J6 1 confirm | object", rerun_prompts[0])
+            parsed = json.loads((round_dir / "minimax.parse.json").read_text(encoding="utf-8"))
+            self.assertEqual([vote["item"] for vote in parsed["votes"]], list(range(1, 12)))
+
+
 class MiniMaxRequestTests(unittest.TestCase):
-    def test_minimax_decision_contains_full_amendment_and_unchanged_note(self):
+    def test_minimax_decision_chunks_attach_only_items_and_referenced_sections(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "spec.md").write_text(ROUND6_CHUNK_SPEC, encoding="utf-8")
+            with patch.object(meeting, "HERE", temporary):
+                prompts = [meeting.minimax_decision_chunk_prompt(6, index) for index in range(3)]
+                first_via_existing_entry = meeting.signing_prompt(6, "a", member="minimax")
+
+        self.assertEqual(first_via_existing_entry, prompts[0])
+        first, second, third = prompts
+        for prompt in prompts:
+            self.assertIn("### J.6 Points the secretariat decided", prompt)
+            self.assertIn("Chunked ballot introduction.", prompt)
+            self.assertNotIn("SIGNOFF approve | object", prompt)
+        self.assertIn("1. J.1: Alpha ballot text.", first)
+        self.assertIn("J6 5 confirm | object", first)
+        self.assertNotIn("6. J.4: Zeta ballot text.", first)
+        self.assertNotIn("J6 6 confirm | object", first)
+        for marker in ("amendment marker", "record marker", "signature audit marker"):
+            self.assertIn(marker, first)
+        for marker in ("signature rules marker", "supported values marker", "module rules marker"):
+            self.assertNotIn(marker, first)
+        self.assertIn("6. J.4: Zeta ballot text.", second)
+        self.assertIn("J6 10 confirm | object", second)
+        self.assertNotIn("J6 11 confirm | object", second)
+        for marker in ("signature audit marker", "signature rules marker", "supported values marker"):
+            self.assertIn(marker, second)
+        for marker in ("amendment marker", "record marker", "module rules marker"):
+            self.assertNotIn(marker, second)
+        self.assertIn("11. J.7: Lambda ballot text.", third)
+        self.assertIn("J6 11 confirm | object", third)
+        self.assertIn("module rules marker", third)
+        self.assertNotIn("amendment marker", third)
+
+    def test_unparsed_chunk_reference_falls_back_to_full_amendment(self):
         with tempfile.TemporaryDirectory() as temporary:
             Path(temporary, "spec.md").write_text(ROUND6_SPEC, encoding="utf-8")
             with patch.object(meeting, "HERE", temporary):
-                prompt = meeting.signing_prompt(6, "a", member="minimax")
+                prompt = meeting.minimax_decision_chunk_prompt(6, 0)
 
         self.assertIn("## J. Amendments after round 5 (v4)", prompt)
         for selector in ("J.1", "J.2", "J.3", "J.4", "J.5", "J.6", "J.7"):
             with self.subTest(selector=selector):
                 self.assertIn("### " + selector, prompt)
-        self.assertIn("3. Third new item.", prompt)
-        self.assertIn("The other sections are unchanged since the last round.", prompt)
-        self.assertNotIn("其余各节自上一轮以来没有变化", prompt)
         self.assertNotIn("## A. Contract", prompt)
         self.assertNotIn("## K. Later unrelated amendment", prompt)
+        self.assertNotIn("SIGNOFF approve | object", prompt)
 
     def test_kimi_decision_still_contains_full_specification(self):
         with tempfile.TemporaryDirectory() as temporary:

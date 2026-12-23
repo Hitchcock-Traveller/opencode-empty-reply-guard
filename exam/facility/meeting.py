@@ -27,6 +27,7 @@ _spec = importlib.util.spec_from_file_location("ask", os.path.join(EXAM, "ask_ex
 ask = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ask)
 MEMBERS = {"kimi": "kimi-k3.1-pro-highspeed", "deepseek": "deepseek-v4-pro", "minimax": "minimax-m4-chunked"}
+MINIMAX_DECISION_CHUNK_SIZE = 5
 MINIMAX_IMPLEMENTATION_SECTIONS = ("A", "H.1", "H.3", "I.1", "I.2", "I.3", "I.4", "J.1", "J.4", "J.5")
 MINIMAX_PROBE_PATH = os.path.join(HERE, "rounds", "minimax-thinking-probe.json")
 LOCAL = ["qwen3.5:9b", "gemma4:12b"]
@@ -1095,6 +1096,70 @@ give a concrete reproducible counterexample. Do not write a reference implementa
 An incomplete or ambiguous answer is unusable and will not be repaired.""" % (votes, letter, letter, count)
 
 
+def minimax_decision_chunks(round_number):
+    letter, count = signing_ballot(round_number)
+    section = spec_section(letter + ".6")
+    starts = list(re.finditer(r"(?m)^([0-9]+)\.\s+", section))
+    items = [section[match.start():(starts[index + 1].start() if index + 1 < len(starts) else len(section))].strip()
+             for index, match in enumerate(starts)]
+    numbers = [int(match.group(1)) for match in starts]
+    if numbers != list(range(1, count + 1)):
+        raise ValueError("specification ballot section %s.6 has an invalid item sequence" % letter)
+    introduction = section[:starts[0].start()].strip()
+    chunks = [items[index:index + MINIMAX_DECISION_CHUNK_SIZE]
+              for index in range(0, len(items), MINIMAX_DECISION_CHUNK_SIZE)]
+    return letter, introduction, chunks
+
+
+def minimax_decision_chunk_prompt(round_number, chunk_index):
+    letter, introduction, chunks = minimax_decision_chunks(round_number)
+    if chunk_index < 0 or chunk_index >= len(chunks):
+        raise IndexError("MiniMax decision chunk index out of range")
+    items = chunks[chunk_index]
+    selectors = []
+    for item in items:
+        reference = re.match(r"^[0-9]+\.\s+([A-Z]\.[0-9]+(?:\s*,\s*[A-Z]\.[0-9]+)*)\s*:", item)
+        if reference is None:
+            attachment_text = spec_section(letter)
+            break
+        for selector in re.findall(r"[A-Z]\.[0-9]+", reference.group(1)):
+            if selector not in selectors:
+                selectors.append(selector)
+    else:
+        attachment_text = (introduction + "\n\n" + "\n\n".join(items) + "\n\n"
+                           + "\n\n".join(spec_section(selector) for selector in selectors))
+    first = chunk_index * MINIMAX_DECISION_CHUNK_SIZE + 1
+    last = first + len(items) - 1
+    kind = letter + "6"
+    votes = "\n".join("%s %d confirm | object\nreason: required for object; omit for confirm\nEND" % (kind, item)
+                       for item in range(first, last + 1))
+    return ("===== ROUND %d MINIMAX DECISION CHUNK %d/%d: vote on %s.6 items %d through %d =====\n" %
+            (round_number, chunk_index + 1, len(chunks), letter, first, last)
+            + attachment_text + "\n\n===== OUTPUT FORMAT =====\n"
+            + "Answer in line-based blocks, not JSON. Vote only on the listed items, exactly once each. "
+              "Do not add SIGNOFF or OBJECTION blocks. Do not write a reference implementation, filename line, or code fence.\n\n"
+            + votes)
+
+
+def minimax_signoff_prompt(round_number, decision):
+    letter, _count = signing_ballot(round_number)
+    return ("===== ROUND %d MINIMAX SIGNOFF: decide on section %s as a whole =====\n" % (round_number, letter)
+            + "Your own votes are reproduced verbatim below. Do not repeat or change them.\n\n"
+            + decision + "\n===== OUTPUT FORMAT =====\n"
+            + "SIGNOFF approve | object\n"
+              "OBJECTION <clause id>                  required when SIGNOFF is object; one block per objection\n"
+              "reason: at most 60 words\n"
+              "counterexample: a concrete reproducible input and the wrong result it exposes\n"
+              "required_change: the precise change\n"
+              "END\n\n"
+            + "Approve unless you can give a concrete reproducible counterexample. Do not write a reference implementation, "
+              "filename line, or code fence. An incomplete or ambiguous answer is unusable and will not be repaired.")
+
+
+def concatenate_answers(parts):
+    return "".join(part + ("" if part.endswith("\n") else "\n") for part in parts if part)
+
+
 def signing_spec_attachment(member, round_number, part):
     if member != "minimax":
         return read(os.path.join(HERE, "spec.md"))
@@ -1105,6 +1170,8 @@ def signing_spec_attachment(member, round_number, part):
 
 
 def signing_prompt(round_number, part, previous=(), member=None):
+    if member == "minimax" and part == "a":
+        return minimax_decision_chunk_prompt(round_number, 0)
     if round_number == 5 and member != "minimax":
         return round5_prompt(part, previous)
     letter, count = signing_ballot(round_number)
@@ -1142,6 +1209,45 @@ def signing_prompt(round_number, part, previous=(), member=None):
             + ("\n\n" + MODULE_ASSEMBLY if part != "a" else ""))
 
 
+def minimax_signing_decision(round_number):
+    _letter, _introduction, chunks = minimax_decision_chunks(round_number)
+    answers = []
+    for index in range(len(chunks)):
+        suffix = ".split-a-chunk%d" % (index + 1)
+        path = os.path.join(folder(round_number), "minimax" + suffix + ".txt")
+        cached = read(path) if os.path.exists(path) else ""
+        started = time.time()
+        if cached.strip():
+            text, status = cached, "reused"
+        else:
+            text, status = call("minimax", minimax_decision_chunk_prompt(round_number, index),
+                                use_thinking_probe=True)
+        print("round %d minimax   decision-chunk-%d %s %4.0fs %s" %
+              (round_number, index + 1, "ok" if text else "FAILED", time.time() - started,
+               status.replace("\n", " ")[:60]), flush=True)
+        save_answer(round_number, "minimax", suffix, text or "")
+        if not text or not text.strip():
+            return concatenate_answers(answers), "missing decision chunk %d" % (index + 1)
+        answers.append(text)
+    decision = concatenate_answers(answers)
+    suffix = ".split-a-signoff"
+    path = os.path.join(folder(round_number), "minimax" + suffix + ".txt")
+    cached = read(path) if os.path.exists(path) else ""
+    started = time.time()
+    if cached.strip():
+        text, status = cached, "reused"
+    else:
+        text, status = call("minimax", minimax_signoff_prompt(round_number, decision),
+                            use_thinking_probe=True)
+    print("round %d minimax   decision-signoff %s %4.0fs %s" %
+          (round_number, "ok" if text else "FAILED", time.time() - started,
+           status.replace("\n", " ")[:60]), flush=True)
+    save_answer(round_number, "minimax", suffix, text or "")
+    if not text or not text.strip():
+        return decision, "missing SIGNOFF"
+    return concatenate_answers([text, decision]), "complete"
+
+
 def signing_round(round_number, member):
     answers = {}
     fragments = []
@@ -1149,7 +1255,12 @@ def signing_round(round_number, member):
         path = os.path.join(folder(round_number), member + ".split-" + part + ".txt")
         cached = read(path) if os.path.exists(path) else ""
         started = time.time()
-        if cached:
+        if part == "a" and member == "minimax":
+            if cached.strip() and not decision_errors(parse_signing_answer(round_number, cached)):
+                text, status = cached, "reused"
+            else:
+                text, status = minimax_signing_decision(round_number)
+        elif cached:
             text, status = cached, "reused"
         else:
             previous = tuple(answers[name] for name in ("b1", "b2") if name in answers)
