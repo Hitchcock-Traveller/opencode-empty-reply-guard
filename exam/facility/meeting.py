@@ -27,7 +27,7 @@ _spec = importlib.util.spec_from_file_location("ask", os.path.join(EXAM, "ask_ex
 ask = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ask)
 MEMBERS = {"kimi": "kimi-k3.1-pro-highspeed", "deepseek": "deepseek-v4-pro", "minimax": "minimax-m4-chunked"}
-MINIMAX_IMPLEMENTATION_SECTIONS = ("A", "H.1", "H.3", "I.1", "I.2", "I.4")
+MINIMAX_IMPLEMENTATION_SECTIONS = ("A", "H.1", "H.3", "I.1", "I.2", "I.3", "I.4", "J.1", "J.4", "J.5")
 MINIMAX_PROBE_PATH = os.path.join(HERE, "rounds", "minimax-thinking-probe.json")
 LOCAL = ["qwen3.5:9b", "gemma4:12b"]
 AREAS = {"contract": "contract_issues", "grader": "grader_issues", "validation": "validation_issues", "live": "live_issues"}
@@ -1100,7 +1100,7 @@ def signing_spec_attachment(member, round_number, part):
         return read(os.path.join(HERE, "spec.md"))
     if part == "a":
         letter, _count = signing_ballot(round_number)
-        return spec_section(letter + ".6") + "\n\n其余各节自上一轮以来没有变化。"
+        return spec_section(letter) + "\n\nThe other sections are unchanged since the last round."
     return "\n\n".join(spec_section(selector) for selector in MINIMAX_IMPLEMENTATION_SECTIONS)
 
 

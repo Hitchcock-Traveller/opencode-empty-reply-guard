@@ -120,7 +120,7 @@ blankness marker
 ### I.2 A6 and B9 — a mutation that fails
 later A6 marker
 ### I.3 C2 — the result of a case
-unrelated result marker
+result marker
 ### I.4 H.3 — value signature and trim comparison
 later value signature marker
 ### I.6 Points the secretariat decided
@@ -128,10 +128,22 @@ later value signature marker
 ## J. Amendments after round 5 (v4)
 ### J.1 A6 — blankness
 amendment marker
+### J.2 Record of round 5
+record marker
+### J.3 Value signature — audit
+signature audit marker
+### J.4 H.3 — value signature (v4)
+signature rules marker
+### J.5 C7 — supported values (v4)
+supported values marker
 ### J.6 Points the secretariat decided
 1. First new item.
 2. Second new item.
 3. Third new item.
+### J.7 C1 — a reference implementation of several modules
+module rules marker
+## K. Later unrelated amendment
+later unrelated marker
 """
 ROUND6_DECISION_REPLY = """SIGNOFF approve
 J6 1 confirm
@@ -440,17 +452,21 @@ class SigningRoundTests(unittest.TestCase):
 
 
 class MiniMaxRequestTests(unittest.TestCase):
-    def test_minimax_decision_contains_only_ballot_and_unchanged_note(self):
+    def test_minimax_decision_contains_full_amendment_and_unchanged_note(self):
         with tempfile.TemporaryDirectory() as temporary:
             Path(temporary, "spec.md").write_text(ROUND6_SPEC, encoding="utf-8")
             with patch.object(meeting, "HERE", temporary):
                 prompt = meeting.signing_prompt(6, "a", member="minimax")
 
-        self.assertIn("### J.6 Points the secretariat decided", prompt)
+        self.assertIn("## J. Amendments after round 5 (v4)", prompt)
+        for selector in ("J.1", "J.2", "J.3", "J.4", "J.5", "J.6", "J.7"):
+            with self.subTest(selector=selector):
+                self.assertIn("### " + selector, prompt)
         self.assertIn("3. Third new item.", prompt)
-        self.assertIn("其余各节自上一轮以来没有变化", prompt)
+        self.assertIn("The other sections are unchanged since the last round.", prompt)
+        self.assertNotIn("其余各节自上一轮以来没有变化", prompt)
         self.assertNotIn("## A. Contract", prompt)
-        self.assertNotIn("### J.1 A6", prompt)
+        self.assertNotIn("## K. Later unrelated amendment", prompt)
 
     def test_kimi_decision_still_contains_full_specification(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -462,20 +478,32 @@ class MiniMaxRequestTests(unittest.TestCase):
         self.assertIn("### J.1 A6", prompt)
         self.assertIn("### J.6 Points the secretariat decided", prompt)
 
-    def test_minimax_implementation_contains_only_hook_sections(self):
+    def test_minimax_implementation_contains_current_hook_sections(self):
         with tempfile.TemporaryDirectory() as temporary:
             Path(temporary, "spec.md").write_text(ROUND6_SPEC, encoding="utf-8")
             with patch.object(meeting, "HERE", temporary):
                 prompt = meeting.signing_prompt(6, "b1", member="minimax")
 
-        self.assertIn("contract marker", prompt)
-        self.assertIn("A6 marker", prompt)
-        self.assertIn("value signature marker", prompt)
-        self.assertIn("blankness marker", prompt)
-        self.assertIn("later A6 marker", prompt)
-        self.assertIn("later value signature marker", prompt)
+        required_markers = (
+            "contract marker",
+            "A6 marker",
+            "value signature marker",
+            "blankness marker",
+            "later A6 marker",
+            "result marker",
+            "later value signature marker",
+            "amendment marker",
+            "signature rules marker",
+            "supported values marker",
+        )
+        for marker in required_markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, prompt)
         self.assertNotIn("unrelated interface marker", prompt)
-        self.assertNotIn("unrelated result marker", prompt)
+        self.assertNotIn("record marker", prompt)
+        self.assertNotIn("signature audit marker", prompt)
+        self.assertNotIn("module rules marker", prompt)
+        self.assertNotIn("later unrelated marker", prompt)
         self.assertNotIn("### J.6 Points", prompt)
 
     def test_attempts_use_env_timeout_and_log_start_end_duration_and_failures(self):
