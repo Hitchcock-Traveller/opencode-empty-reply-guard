@@ -112,6 +112,8 @@ A6 marker
 value signature marker
 ### H.5 C1 — contract reference implementation
 unrelated interface marker
+### H.6 Section F — additional self-checks
+1. Earlier facility item.
 ## I. Amendments after round 4 (v3)
 ### I.1 A1 and A3 case (v) — blankness
 blankness marker

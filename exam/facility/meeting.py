@@ -1064,7 +1064,7 @@ def signing_ballot(round_number):
         return "I", 4
     source = read(os.path.join(HERE, "spec.md"))
     headings = list(re.finditer(r"(?m)^### ([A-Z])\.6(?:\s|$)", source))
-    index = round_number - 5
+    index = round_number - 4
     if index < 1 or index >= len(headings):
         raise ValueError("no specification ballot section for round %d" % round_number)
     heading = headings[index]
