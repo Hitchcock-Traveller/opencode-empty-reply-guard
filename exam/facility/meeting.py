@@ -15,7 +15,7 @@ of everyone's round-1 issues, round 3 the sign-off on the compiled specification
 Answers use a line-based block format, not JSON: values never need escaping, and a broken line costs only that line.
 API keys are read from the environment and never printed or saved.
 """
-import importlib.util, io, json, os, re, shutil, subprocess, sys, time
+import http.client, importlib.util, io, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.request
 
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,6 +26,8 @@ _spec = importlib.util.spec_from_file_location("ask", os.path.join(EXAM, "ask_ex
 ask = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ask)
 MEMBERS = {"kimi": "kimi-k3.1-pro-highspeed", "deepseek": "deepseek-v4-pro", "minimax": "minimax-m4-chunked"}
+MINIMAX_IMPLEMENTATION_SECTIONS = ("A", "H.1", "H.3", "I.1", "I.2", "I.4")
+MINIMAX_PROBE_PATH = os.path.join(HERE, "rounds", "minimax-thinking-probe.json")
 LOCAL = ["qwen3.5:9b", "gemma4:12b"]
 AREAS = {"contract": "contract_issues", "grader": "grader_issues", "validation": "validation_issues", "live": "live_issues"}
 SEGMENTS = ("contract", "grader", "validation", "live")
@@ -33,6 +35,22 @@ SEGMENTS = ("contract", "grader", "validation", "live")
 
 def read(path):
     return io.open(path, encoding="utf-8", errors="replace").read()
+
+
+def spec_section(selector):
+    """Return one specification section by its heading letter or letter.number selector."""
+    source = read(os.path.join(HERE, "spec.md"))
+    if "." in selector:
+        heading = re.search(r"(?m)^### %s(?:\s|$)" % re.escape(selector), source)
+        following_pattern = r"(?m)^#{2,3}\s"
+    else:
+        heading = re.search(r"(?m)^## %s\.(?:\s|$)" % re.escape(selector), source)
+        following_pattern = r"(?m)^##\s"
+    if heading is None:
+        raise ValueError("specification section %s not found" % selector)
+    following = re.search(following_pattern, source[heading.end():])
+    end = heading.end() + following.start() if following else len(source)
+    return source[heading.start():end].strip()
 
 
 def attachment(name):
@@ -614,8 +632,90 @@ def save_recheck_answer(round_number, member, text):
     return parsed
 
 
-def call(member, prompt, timeout=900):
-    return ask.call_cloud(MEMBERS[member], prompt, timeout=timeout)
+def request_timeout(override=None):
+    if override is not None:
+        return override
+    try:
+        value = int(os.environ.get("MEETING_REQUEST_TIMEOUT", "900"))
+    except ValueError:
+        return 900
+    return value if value > 0 else 900
+
+
+def log_attempt(member, message):
+    line = "%s %s" % (member, message)
+    path = os.environ.get("MEETING_ATTEMPT_LOG", "")
+    if path and os.environ.get("MEETING_LOG_TO_STDOUT") != "1":
+        with io.open(path, "a", encoding="utf-8", newline="\n") as log:
+            log.write(line + "\n")
+    print(line, flush=True)
+
+
+def minimax_call_once(prompt, timeout, thinking=None, max_tokens=32000):
+    _kind, url, model, env, temperature = ask.CLOUD[MEMBERS["minimax"]]
+    key = os.environ.get(env, "")
+    if not key:
+        return None, "key env %s not set" % env
+    body = {"model": model, "max_tokens": max_tokens, "temperature": temperature,
+            "messages": [{"role": "user", "content": prompt}]}
+    if thinking is not None:
+        body["thinking"] = thinking
+    headers = {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"}
+    request = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST", headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            data = json.loads(response.read().decode("utf-8", errors="replace"))
+        text = "".join(block.get("text") or "" for block in data.get("content", [])
+                       if block.get("type") == "text").strip()
+        meta = "stop=%s" % data.get("stop_reason")
+        return (text or None), meta if text else "EMPTY content (%s)" % meta
+    except urllib.error.HTTPError as error:
+        return None, "HTTP %s %s" % (error.code, error.read().decode("utf-8", errors="replace")[:500])
+    except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException) as error:
+        return None, "%s: %s" % (type(error).__name__, error)
+
+
+def probe_minimax_thinking():
+    if os.path.exists(MINIMAX_PROBE_PATH):
+        with io.open(MINIMAX_PROBE_PATH, encoding="utf-8") as record_file:
+            return bool(json.load(record_file)["accepted"])
+    text, status = minimax_call_once("Reply with exactly OK.", 60,
+                                     thinking={"type": "disabled"}, max_tokens=16)
+    accepted = status.startswith("stop=") or status.startswith("EMPTY content (stop=")
+    detail = status if not accepted else "%s; reply=%s" % (status, text or "<empty>")
+    record = {"accepted": accepted, "detail": detail, "thinking": {"type": "disabled"},
+              "max_tokens": 16, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+    os.makedirs(os.path.dirname(MINIMAX_PROBE_PATH), exist_ok=True)
+    write_exact(MINIMAX_PROBE_PATH, json.dumps(record, ensure_ascii=False, indent=1) + "\n")
+    print("minimax thinking probe accepted=%s %s" % (accepted, detail), flush=True)
+    return accepted
+
+
+def minimax_thinking():
+    return probe_minimax_thinking()
+
+
+def call(member, prompt, timeout=None, use_thinking_probe=False):
+    seconds = request_timeout(timeout)
+    thinking = {"type": "disabled"} if member == "minimax" and use_thinking_probe and minimax_thinking() else None
+    text, status = None, ""
+    for attempt in range(1, 4):
+        started = time.time()
+        log_attempt(member, "request start attempt=%d start=%s timeout=%ds" %
+                    (attempt, time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(started)), seconds))
+        if member == "minimax":
+            text, status = minimax_call_once(prompt, timeout=seconds, thinking=thinking)
+        else:
+            text, status = ask.call_cloud_once(MEMBERS[member], prompt, timeout=seconds)
+        elapsed = time.time() - started
+        failure = "-" if text else status.replace("\n", " ")
+        log_attempt(member, "request end attempt=%d end=%s elapsed=%.3fs failure=%s" %
+                    (attempt, time.strftime("%Y-%m-%dT%H:%M:%S%z"), elapsed, failure))
+        if text or not any(mark in status for mark in ask.TRANSIENT):
+            break
+        print("%-16s attempt %d failed (%s); retrying" % (MEMBERS[member], attempt, status.replace("\n", " ")[:80]), flush=True)
+        time.sleep(15 * attempt)
+    return text, status
 
 
 # ---------- round 1 ----------
@@ -907,28 +1007,49 @@ give a concrete reproducible counterexample. Do not write a reference implementa
 An incomplete or ambiguous answer is unusable and will not be repaired.""" % (votes, letter, letter, count)
 
 
-def signing_prompt(round_number, part, previous=()):
-    if round_number == 5:
+def signing_spec_attachment(member, round_number, part):
+    if member != "minimax":
+        return read(os.path.join(HERE, "spec.md"))
+    if part == "a":
+        letter, _count = signing_ballot(round_number)
+        return spec_section(letter + ".6") + "\n\n其余各节自上一轮以来没有变化。"
+    return "\n\n".join(spec_section(selector) for selector in MINIMAX_IMPLEMENTATION_SECTIONS)
+
+
+def signing_prompt(round_number, part, previous=(), member=None):
+    if round_number == 5 and member != "minimax":
         return round5_prompt(part, previous)
     letter, count = signing_ballot(round_number)
-    titles = {
-        "a": "sign off specification section %s and vote on %s.6; do not implement the contract" % (letter, letter),
-        "b1": "write only blankness and classification; do not vote",
-        "b2": "write only array rewriting and non-atomic failure detection; do not vote",
-        "b3": "write only the default-exported sanitize main function; do not vote",
-    }
-    formats = {"a": signing_decision_format(letter, count), "b1": FORMAT_ROUND5_SPLIT_B1,
-               "b2": FORMAT_ROUND5_SPLIT_B2, "b3": FORMAT_ROUND5_SPLIT_B3}
-    if part != "a":
+    if round_number == 5:
+        titles = {
+            "a": "sign off specification v3 section I and vote on I.6; do not implement the contract",
+            "b1": "write only blankness and classification; do not vote",
+            "b2": "write only array rewriting and non-atomic failure detection; do not vote",
+            "b3": "write only the default-exported sanitize main function; do not vote",
+        }
+        formats = {"a": FORMAT_ROUND5_SPLIT_A, "b1": FORMAT_ROUND5_SPLIT_B1,
+                   "b2": FORMAT_ROUND5_SPLIT_B2, "b3": FORMAT_ROUND5_SPLIT_B3}
+        precedence = "I prevails over A to H wherever they conflict."
+    else:
+        titles = {
+            "a": "sign off specification section %s and vote on %s.6; do not implement the contract" % (letter, letter),
+            "b1": "write only blankness and classification; do not vote",
+            "b2": "write only array rewriting and non-atomic failure detection; do not vote",
+            "b3": "write only the default-exported sanitize main function; do not vote",
+        }
+        formats = {"a": signing_decision_format(letter, count), "b1": FORMAT_ROUND5_SPLIT_B1,
+                   "b2": FORMAT_ROUND5_SPLIT_B2, "b3": FORMAT_ROUND5_SPLIT_B3}
+        precedence = "Later amendments prevail over earlier ones."
+    if part != "a" and round_number != 5:
         formats[part] = formats[part].replace("H and I", "H through " + letter).replace("I prevails", letter + " prevails")
     earlier = "".join(
         "===== RECEIVED FRAGMENT B%d (verbatim) =====\n%s%s" %
         (index, text, "" if text.endswith("\n") else "\n")
         for index, text in enumerate(previous, 1))
     return ("===== ROUND %d SPLIT %s: %s =====\n" % (round_number, part.upper(), titles[part])
-            + "The complete specification below is the only normative material. Do not use or request plugin source "
-              "or another member's reference implementation. Later amendments prevail over earlier ones.\n\n"
-            + read(os.path.join(HERE, "spec.md")) + "\n\n" + earlier
+            + "The specification below is the only normative material. Do not use or request plugin source "
+              "or another member's reference implementation. " + precedence + "\n\n"
+            + signing_spec_attachment(member, round_number, part) + "\n\n" + earlier
             + "===== OUTPUT FORMAT =====\n" + formats[part])
 
 
@@ -943,7 +1064,8 @@ def signing_round(round_number, member):
             text, status = cached, "reused"
         else:
             previous = tuple(answers[name] for name in ("b1", "b2") if name in answers)
-            text, status = call(member, signing_prompt(round_number, part, previous))
+            text, status = call(member, signing_prompt(round_number, part, previous, member=member),
+                                use_thinking_probe=(part == "a"))
         print("round %d %-9s split-%s %s %4.0fs %s" %
               (round_number, member, part, "ok" if text else "FAILED", time.time() - started,
                status.replace("\n", " ")[:60]), flush=True)
@@ -1102,6 +1224,8 @@ def release_member_lock(round_number, member):
 def run_member_round(round_number, member, split=False, lock_acquired=False):
     if not lock_acquired and not acquire_member_lock(round_number, member):
         return False
+    previous_log = os.environ.get("MEETING_ATTEMPT_LOG")
+    os.environ["MEETING_ATTEMPT_LOG"] = os.path.join(folder(round_number), member + ".log")
     try:
         if split:
             return round4_split(member)
@@ -1110,6 +1234,10 @@ def run_member_round(round_number, member, split=False, lock_acquired=False):
         run = {1: round1, 2: round2, 3: round3, 4: round4, 5: round5}[round_number]
         return run(member)
     finally:
+        if previous_log is None:
+            os.environ.pop("MEETING_ATTEMPT_LOG", None)
+        else:
+            os.environ["MEETING_ATTEMPT_LOG"] = previous_log
         release_member_lock(round_number, member)
 
 
@@ -1146,9 +1274,11 @@ def main():
             if not acquire_member_lock(round_number, member):
                 return 1
             try:
+                environment = dict(os.environ)
+                environment["MEETING_LOG_TO_STDOUT"] = "1"
                 with open(os.path.join(folder(round_number), member + ".log"), "w", encoding="utf-8") as log:
                     subprocess.Popen([sys.executable, os.path.abspath(__file__), "round", str(round_number), member, "locked"],
-                                     stdout=log, stderr=subprocess.STDOUT, cwd=HERE,
+                                     stdout=log, stderr=subprocess.STDOUT, cwd=HERE, env=environment,
                                      creationflags=0x00000008 | 0x00000200, close_fds=True)
             except OSError:
                 release_member_lock(round_number, member)

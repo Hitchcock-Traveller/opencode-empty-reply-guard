@@ -2,6 +2,7 @@
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -100,7 +101,22 @@ ROUND5_COMBINED_REPLY = ROUND5_DECISION_REPLY + "fake.mjs\n```js\n" + ROUND5_MOD
 
 ROUND6_SPEC = """## A. Contract (normative)
 contract marker
+## H. Amendments after round 3 (v2)
+### H.1 A6 — an exception while classifying
+A6 marker
+### H.3 C2 and C4 — no copy; value signatures
+value signature marker
+### H.5 C1 — contract reference implementation
+unrelated interface marker
 ## I. Amendments after round 4 (v3)
+### I.1 A1 and A3 case (v) — blankness
+blankness marker
+### I.2 A6 and B9 — a mutation that fails
+later A6 marker
+### I.3 C2 — the result of a case
+unrelated result marker
+### I.4 H.3 — value signature and trim comparison
+later value signature marker
 ### I.6 Points the secretariat decided
 1. Earlier item.
 ## J. Amendments after round 5 (v4)
@@ -251,7 +267,7 @@ class Round5FlowTests(unittest.TestCase):
     def run_round5(self, replies, round_dir, oracle_dir):
         prompts = []
 
-        def fake_call(_member, prompt):
+        def fake_call(_member, prompt, **_kwargs):
             text, status = replies[len(prompts)]
             prompts.append(prompt)
             return text, status
@@ -411,6 +427,94 @@ class SigningRoundTests(unittest.TestCase):
                 meeting.digest(6)
 
         self.assertIn("J6.2 object", output.getvalue())
+
+
+class MiniMaxRequestTests(unittest.TestCase):
+    def test_minimax_decision_contains_only_ballot_and_unchanged_note(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "spec.md").write_text(ROUND6_SPEC, encoding="utf-8")
+            with patch.object(meeting, "HERE", temporary):
+                prompt = meeting.signing_prompt(6, "a", member="minimax")
+
+        self.assertIn("### J.6 Points the secretariat decided", prompt)
+        self.assertIn("3. Third new item.", prompt)
+        self.assertIn("其余各节自上一轮以来没有变化", prompt)
+        self.assertNotIn("## A. Contract", prompt)
+        self.assertNotIn("### J.1 A6", prompt)
+
+    def test_kimi_decision_still_contains_full_specification(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "spec.md").write_text(ROUND6_SPEC, encoding="utf-8")
+            with patch.object(meeting, "HERE", temporary):
+                prompt = meeting.signing_prompt(6, "a", member="kimi")
+
+        self.assertIn("## A. Contract", prompt)
+        self.assertIn("### J.1 A6", prompt)
+        self.assertIn("### J.6 Points the secretariat decided", prompt)
+
+    def test_minimax_implementation_contains_only_hook_sections(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "spec.md").write_text(ROUND6_SPEC, encoding="utf-8")
+            with patch.object(meeting, "HERE", temporary):
+                prompt = meeting.signing_prompt(6, "b1", member="minimax")
+
+        self.assertIn("contract marker", prompt)
+        self.assertIn("A6 marker", prompt)
+        self.assertIn("value signature marker", prompt)
+        self.assertIn("blankness marker", prompt)
+        self.assertIn("later A6 marker", prompt)
+        self.assertIn("later value signature marker", prompt)
+        self.assertNotIn("unrelated interface marker", prompt)
+        self.assertNotIn("unrelated result marker", prompt)
+        self.assertNotIn("### J.6 Points", prompt)
+
+    def test_attempts_use_env_timeout_and_log_start_end_duration_and_failures(self):
+        replies = [(None, "TimeoutError: read timed out"), ("OK", "stop=end_turn")]
+        with tempfile.TemporaryDirectory() as temporary:
+            log = Path(temporary) / "kimi.log"
+            env = {"MEETING_REQUEST_TIMEOUT": "17", "MEETING_ATTEMPT_LOG": str(log)}
+            with patch.dict(os.environ, env, clear=True), patch.object(
+                    meeting.ask, "call_cloud_once", side_effect=replies) as cloud, patch.object(
+                    meeting.time, "sleep"), patch.object(meeting.ask.time, "sleep"):
+                text, status = meeting.call("kimi", "fake prompt")
+
+            self.assertEqual(text, "OK")
+            self.assertEqual(status, "stop=end_turn")
+            self.assertEqual(cloud.call_count, 2)
+            self.assertTrue(all(call.kwargs["timeout"] == 17 for call in cloud.call_args_list))
+            lines = log.read_text(encoding="utf-8").splitlines()
+
+        self.assertEqual(sum("request start" in line for line in lines), 2)
+        self.assertEqual(sum("request end" in line for line in lines), 2)
+        self.assertTrue(all("elapsed=" in line for line in lines if "request end" in line))
+        self.assertIn("failure=TimeoutError: read timed out", lines[1])
+        self.assertIn("failure=-", lines[3])
+
+    def test_accepted_thinking_probe_is_used_for_minimax_decision(self):
+        with patch.object(meeting, "minimax_thinking", return_value=True), patch.object(
+                meeting, "minimax_call_once", return_value=("OK", "stop=end_turn")) as cloud:
+            text, status = meeting.call("minimax", "fake prompt", use_thinking_probe=True)
+
+        self.assertEqual(text, "OK")
+        self.assertEqual(status, "stop=end_turn")
+        self.assertEqual(cloud.call_args.kwargs["thinking"], {"type": "disabled"})
+        self.assertEqual(cloud.call_args.kwargs["timeout"], 900)
+
+    def test_failed_probe_is_recorded_and_never_retried(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            probe_path = Path(temporary) / "probe.json"
+            with patch.object(meeting, "MINIMAX_PROBE_PATH", str(probe_path)), patch.object(
+                    meeting, "minimax_call_once", return_value=(None, "HTTP 400 thinking unsupported")) as cloud:
+                first = meeting.probe_minimax_thinking()
+                second = meeting.probe_minimax_thinking()
+
+            self.assertFalse(first)
+            self.assertFalse(second)
+            self.assertEqual(cloud.call_count, 1)
+            record = json.loads(probe_path.read_text(encoding="utf-8"))
+
+        self.assertFalse(record["accepted"])
+        self.assertIn("HTTP 400", record["detail"])
 
 
 class Round5ParserTests(unittest.TestCase):

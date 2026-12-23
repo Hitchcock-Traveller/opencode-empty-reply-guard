@@ -1,0 +1,9 @@
+{
+ "accepted": false,
+ "detail": "HTTP 400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"invalid params, model \\\"MiniMax-M4\\\" requires adaptive thinking; thinking.type=\\\"disabled\\\" (including reasoning.effort=none) is not allowed (2013)\"},\"request_id\":\"077aa23f5796818c146a1f59ff243aae\"}",
+ "thinking": {
+  "type": "disabled"
+ },
+ "max_tokens": 16,
+ "timestamp": "2026-12-23T14:50:39+0800"
+}
