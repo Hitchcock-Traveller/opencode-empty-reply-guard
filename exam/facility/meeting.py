@@ -27,7 +27,7 @@ _spec = importlib.util.spec_from_file_location("ask", os.path.join(EXAM, "ask_ex
 ask = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ask)
 MEMBERS = {"kimi": "kimi-k3.1-pro-highspeed", "deepseek": "deepseek-v4-pro", "minimax": "minimax-m4-chunked"}
-MINIMAX_DECISION_CHUNK_SIZE = 5
+MINIMAX_DECISION_CHUNK_SIZE = 3
 MINIMAX_EARLIER_BALLOT_SECTIONS = ("I", "J")
 MINIMAX_IMPLEMENTATION_SECTIONS = {
     "b1": ("A", "H.1", "I.1"),
