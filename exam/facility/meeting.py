@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """Run the facility meeting (see meeting_brief.md): the board that specifies and reviews the judging chain.
 
-  python exam/facility/meeting.py detach <1|2|3|4> [kimi deepseek minimax]   one detached process per member
-  python exam/facility/meeting.py round <1|2|3|4> <member> [split]    one member, in the foreground
+  python exam/facility/meeting.py detach <1|2|3|4|5> [kimi deepseek minimax]   one detached process per member
+  python exam/facility/meeting.py round <1|2|3|4|5> <member> [split]    one member, in the foreground
   python exam/facility/meeting.py status                             logs of the members
-  python exam/facility/meeting.py digest <1|2|3|4>                     compact list of what each member filed
+  python exam/facility/meeting.py digest <1|2|3|4|5>                     compact list of what each member filed
   python exam/facility/meeting.py recheck 4 [kimi deepseek minimax]    confirm reproduced objections, foreground
   python exam/facility/meeting.py local <1|2|3>                      local Ollama models, advisory
 
@@ -15,7 +15,7 @@ of everyone's round-1 issues, round 3 the sign-off on the compiled specification
 Answers use a line-based block format, not JSON: values never need escaping, and a broken line costs only that line.
 API keys are read from the environment and never printed or saved.
 """
-import importlib.util, io, json, os, re, subprocess, sys, time
+import importlib.util, io, json, os, re, shutil, subprocess, sys, time
 
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -244,6 +244,82 @@ within 75 lines. Do not explain it. Do not read or consult any plugin source or 
 Use exactly one filename line and one fenced JavaScript block. An incomplete or ambiguous answer is unusable and will
 not be repaired."""
 
+FORMAT_ROUND5_SPLIT_A = """Answer in line-based blocks, not JSON. Do the decision tasks only:
+
+SIGNOFF approve | object
+I6 1 confirm | object
+reason: required for object; omit for confirm
+END
+I6 2 confirm | object
+reason: required for object; omit for confirm
+END
+I6 3 confirm | object
+reason: required for object; omit for confirm
+END
+I6 4 confirm | object
+reason: required for object; omit for confirm
+END
+OBJECTION <clause id>                  required when SIGNOFF is object; one block per objection
+reason: at most 60 words
+counterexample: a concrete reproducible input and the wrong result it exposes
+required_change: the precise change
+END
+
+SIGNOFF applies to section I as a whole. Vote on I.6 items 1 through 4 exactly once each. Approve unless you can
+give a concrete reproducible counterexample. Do not write a reference implementation, filename line, or code fence.
+An incomplete or ambiguous answer is unusable and will not be repaired."""
+
+FORMAT_ROUND5_SPLIT_B1 = """Answer with only fragment B1 of an ES-module contract reference implementation:
+
+classify.mjs
+```js
+// A1 (v3) blankness, classifyMessage, and classification helpers only
+```
+
+Implement blankness and classifyMessage(message) from A1-A7 as amended by H and I; where they conflict, I prevails.
+Blankness uses the A1 (v3) code-unit definition, not String.prototype.trim. classifyMessage returns null for an
+unclassifiable message, {action: 'keep'}, {action: 'remove'}, or {action: 'trim', parts, originalParts, retainedParts}.
+For trim, parts is the original message.parts array, originalParts contains every original part in order, and
+retainedParts contains the original part references to retain in order. Do not mutate anything and never throw.
+Name every helper with the prefix classify. Do not define nonAtomicFailures, sanitize, or a default export. Keep the
+fragment within 60 lines. Do not explain it. Do not read or consult any plugin source or existing reference
+implementation. Use exactly one filename line and one fenced JavaScript block. An incomplete or ambiguous answer is
+unusable and will not be repaired."""
+
+FORMAT_ROUND5_SPLIT_B2 = """Answer with only fragment B2 of an ES-module contract reference implementation:
+
+rewrite.mjs
+```js
+// array rewriting, atomic-failure detection, and the named nonAtomicFailures export only
+```
+
+Implement array rewriting and failure detection from A1-A7 as amended by H and I; where they conflict, I prevails.
+Export exactly the named array `export const nonAtomicFailures = [];`. Define
+`sanitizeApplyDecision(messages, index, decision)` for the classifyMessage result shape given in B1. It returns true
+only when it removes messages[index], otherwise false. Apply remove and trim to the supplied arrays, never replacing
+them. Around every required mutation, detect a non-atomic failure by comparing the before/after value signatures of
+every own property; append {array, index, name} as I.2 requires. Catch mutation exceptions: an atomic failure leaves
+that array unchanged and lets other possible operations continue. Never throw. Name every other helper with the prefix
+sanitize. Do not define classifyMessage, sanitize, or a default export. Keep the fragment within 60 lines. Do not
+explain it. Use exactly one filename line and one fenced JavaScript block. An incomplete or ambiguous answer is
+unusable and will not be repaired."""
+
+FORMAT_ROUND5_SPLIT_B3 = """Answer with only fragment B3 of an ES-module contract reference implementation:
+
+sanitize.mjs
+```js
+// the default-exported sanitize main function only
+```
+
+Implement the default export sanitize(messages) from A1-A7 as amended by H and I; where they conflict, I prevails.
+Assume classifyMessage(message), sanitizeApplyDecision(messages, index, decision), and the named export
+nonAtomicFailures from B1 and B2 are already defined with the interfaces stated there. Empty nonAtomicFailures at the
+start of every call. Visit each supplied message by its current index, keep null/unclassifiable and keep decisions
+unchanged, use sanitizeApplyDecision for remove and trim, and do not skip the message after a removal. Mutate and
+return the same messages array and never throw. Do not redefine any earlier helper or export. Keep the fragment within
+60 lines. Do not explain it. Use exactly one filename line and one fenced JavaScript block. An incomplete or ambiguous
+answer is unusable and will not be repaired."""
+
 FORMAT_RECHECK = """Answer in line-based blocks, not JSON:
 
 RECHECK confirm | object
@@ -266,7 +342,7 @@ def parse_blocks(text):
     for raw in text.splitlines():
         line = raw.strip()
         head = line.split(" ", 1)[0].upper() if line else ""
-        if head in ("ISSUE", "META", "VOTE", "OBJECTION", "H11"):
+        if head in ("ISSUE", "META", "VOTE", "OBJECTION", "H11", "I6"):
             current = {"kind": head, "header": line.split(" ", 1)[1].strip() if " " in line else "", "fields": {}}
             blocks.append(current)
             field = None
@@ -394,6 +470,59 @@ def save_round4_answer(member, text):
     write_exact(base + ".oracle.mjs", parsed["oracle_source"])
     os.makedirs(ORACLES, exist_ok=True)
     write_exact(os.path.join(ORACLES, member + ".mjs"), parsed["oracle_source"])
+    return parsed
+
+
+def parse_round5(text):
+    blocks = parse_blocks(text)
+    errors = []
+    signoff = single_decision(blocks, "SIGNOFF", ("approve", "object"), errors)
+    i6 = []
+    for block in [b for b in blocks if b["kind"] == "I6"]:
+        match = re.fullmatch(r"([1-4])\s+(confirm|object)", block["header"])
+        if not match:
+            errors.append("invalid I6 header: %s" % (block["header"] or "?"))
+            continue
+        item, decision = int(match.group(1)), match.group(2)
+        reason = block["fields"].get("reason", "").strip()
+        if decision == "object" and not reason:
+            errors.append("I6 %d object needs a reason" % item)
+        if decision == "confirm" and reason:
+            errors.append("I6 %d confirm cannot include a reason" % item)
+        i6.append({"item": item, "decision": decision, "reason": reason})
+    if sorted(entry["item"] for entry in i6) != list(range(1, 5)):
+        errors.append("I6 must contain items 1 through 4 exactly once")
+    i6.sort(key=lambda entry: entry["item"])
+    objections = parsed_objections(blocks, errors)
+    if signoff == "object" and not objections:
+        errors.append("SIGNOFF object needs at least one OBJECTION")
+    if signoff == "approve" and objections:
+        errors.append("SIGNOFF approve cannot include OBJECTION blocks")
+    oracle_filename, oracle_source = fenced_oracle(text)
+    if oracle_filename is None:
+        errors.append("reference implementation needs exactly one filename line followed by one js fence")
+    return {"usable": not errors, "errors": errors, "signoff": signoff, "i6": i6,
+            "objections": objections, "oracle_filename": oracle_filename, "oracle_source": oracle_source}
+
+
+def save_round5_answer(member, text):
+    base = os.path.join(folder(5), member)
+    save_answer(5, member, "", text)
+    parsed = parse_round5(text)
+    write_exact(base + ".parse.json", json.dumps(parsed, ensure_ascii=False, indent=1) + "\n")
+    if not parsed["usable"]:
+        return parsed
+    write_exact(base + ".signoff.txt", parsed["signoff"] + "\n")
+    write_exact(base + ".i6.json", json.dumps(parsed["i6"], ensure_ascii=False, indent=1) + "\n")
+    write_exact(base + ".objections.json", json.dumps(parsed["objections"], ensure_ascii=False, indent=1) + "\n")
+    write_exact(base + ".oracle.mjs", parsed["oracle_source"])
+    os.makedirs(ORACLES, exist_ok=True)
+    oracle_path = os.path.join(ORACLES, member + ".mjs")
+    archive_path = os.path.join(ORACLES, "round4", member + ".mjs")
+    if os.path.exists(oracle_path) and not os.path.exists(archive_path):
+        os.makedirs(os.path.dirname(archive_path), exist_ok=True)
+        shutil.copyfile(oracle_path, archive_path)
+    write_exact(oracle_path, parsed["oracle_source"])
     return parsed
 
 
@@ -657,6 +786,66 @@ def round4_split(member):
     return True
 
 
+def round5_prompt(part, previous=()):
+    titles = {
+        "a": "sign off specification v3 section I and vote on I.6; do not implement the contract",
+        "b1": "write only blankness and classification; do not vote",
+        "b2": "write only array rewriting and non-atomic failure detection; do not vote",
+        "b3": "write only the default-exported sanitize main function; do not vote",
+    }
+    formats = {"a": FORMAT_ROUND5_SPLIT_A, "b1": FORMAT_ROUND5_SPLIT_B1,
+               "b2": FORMAT_ROUND5_SPLIT_B2, "b3": FORMAT_ROUND5_SPLIT_B3}
+    earlier = "".join(
+        "===== RECEIVED FRAGMENT B%d (verbatim) =====\n%s%s" %
+        (index, text, "" if text.endswith("\n") else "\n")
+        for index, text in enumerate(previous, 1))
+    return ("===== ROUND 5 SPLIT %s: %s =====\n" % (part.upper(), titles[part])
+            + "The complete specification below is the only normative material. Do not use or request plugin source "
+              "or another member's reference implementation. I prevails over A to H wherever they conflict.\n\n"
+            + read(os.path.join(HERE, "spec.md")) + "\n\n" + earlier
+            + "===== OUTPUT FORMAT =====\n" + formats[part])
+
+
+def round5(member):
+    answers = {}
+    fragments = []
+    for part in ("a", "b1", "b2", "b3"):
+        path = os.path.join(folder(5), member + ".split-" + part + ".txt")
+        cached = read(path) if os.path.exists(path) else ""
+        started = time.time()
+        if cached:
+            text, status = cached, "reused"
+        else:
+            previous = tuple(answers[name] for name in ("b1", "b2") if name in answers)
+            text, status = call(member, round5_prompt(part, previous))
+        print("round 5 %-9s split-%s %s %4.0fs %s" %
+              (member, part, "ok" if text else "FAILED", time.time() - started,
+               status.replace("\n", " ")[:60]), flush=True)
+        answers[part] = text or ""
+        save_answer(5, member, ".split-" + part, text or "")
+        if part != "a":
+            filename, source = fenced_oracle(text or "")
+            if filename is None:
+                print("round 5 %-9s split-%s UNUSABLE: no single fenced implementation fragment" %
+                      (member, part), flush=True)
+                break
+            fragments.append(source)
+    reference = ""
+    if len(fragments) == 3:
+        source = "".join(fragment if fragment.endswith("\n") else fragment + "\n" for fragment in fragments)
+        reference = member + ".mjs\n```js\n" + source + "```\n"
+    decision = answers.get("a", "")
+    combined = decision + ("\n" if decision and not decision.endswith("\n") else "") + reference
+    parsed = save_round5_answer(member, combined)
+    if not parsed["usable"]:
+        print("round 5 %-9s split UNUSABLE: %s" % (member, " | ".join(parsed["errors"])), flush=True)
+        return False
+    print("round 5 %-9s split signoff=%s i6=%d objections=%d oracle=%s" %
+          (member, parsed["signoff"], len(parsed["i6"]), len(parsed["objections"]),
+           parsed["oracle_filename"]), flush=True)
+    return True
+
+
 def recheck_prompt(round_number, member):
     path = os.path.join(folder(round_number), member + ".repro.md")
     reproduction = read(path) if os.path.exists(path) else "No secretary reproduction file was supplied for this member."
@@ -720,6 +909,21 @@ def digest(round_number):
                 print("  H11.%d %s%s" % (entry["item"], entry["decision"], (": " + cut(entry["reason"], 220)) if entry["reason"] else ""))
             for objection in parsed["objections"]:
                 print("  [objection] %s :: %s" % (objection["clause"], cut(objection["reason"], 300)))
+        elif round_number == 5:
+            path = os.path.join(folder(5), member + ".parse.json")
+            if not os.path.exists(path):
+                print("  UNUSABLE: no parsed round-5 answer")
+                continue
+            parsed = json.load(io.open(path, encoding="utf-8"))
+            if not parsed.get("usable"):
+                print("  UNUSABLE: %s" % cut(" | ".join(parsed.get("errors", [])), 500))
+                continue
+            print("  signoff: %s | oracle: %s" % (parsed["signoff"], parsed["oracle_filename"]))
+            for entry in parsed["i6"]:
+                print("  I6.%d %s%s" % (entry["item"], entry["decision"],
+                                        (": " + cut(entry["reason"], 220)) if entry["reason"] else ""))
+            for objection in parsed["objections"]:
+                print("  [objection] %s :: %s" % (objection["clause"], cut(objection["reason"], 300)))
 
 
 def main():
@@ -730,7 +934,7 @@ def main():
         if len(sys.argv) > 5 or (len(sys.argv) == 5 and not split) or (split and round_number != 4):
             print("split is supported only as: round 4 <member> split", file=sys.stderr)
             return 2
-        run = round4_split if split else {1: round1, 2: round2, 3: round3, 4: round4}[round_number]
+        run = round4_split if split else {1: round1, 2: round2, 3: round3, 4: round4, 5: round5}[round_number]
         if member == "local":
             ok = True
             global call
@@ -761,7 +965,7 @@ def main():
     if mode == "digest":
         digest(int(sys.argv[2]))
         return 0
-    for round_number in (1, 2, 3, 4):
+    for round_number in (1, 2, 3, 4, 5):
         if os.path.isdir(folder(round_number)):
             for name in sorted(os.listdir(folder(round_number))):
                 if name.endswith(".log"):
