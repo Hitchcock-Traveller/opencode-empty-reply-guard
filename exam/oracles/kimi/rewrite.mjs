@@ -1,60 +1,57 @@
 export const nonAtomicFailures = [];
-function sanitizeThrown(error) {
-  try {
-    return [error != null && typeof error.name === 'string' ? error.name : typeof error,
-      error != null && typeof error.message === 'string' ? error.message : ''];
-  } catch { return [typeof error, '']; }
+const sanitizeSplice = Array.prototype.splice, sanitizeKeys = Reflect.ownKeys,
+  sanitizeDescriptor = Object.getOwnPropertyDescriptor, sanitizeIsArray = Array.isArray;
+function sanitizeName(error) {
+  try { if (error != null && typeof error.name === "string") return error.name; } catch {}
+  return typeof error;
 }
-function sanitizeKey(key) { return `${typeof key === 'symbol' ? 's' : 'k'}:${String(key)}`; }
-function sanitizeSignature(value, path = []) {
+function sanitizeThrow(error) {
+  try { return ["throws", sanitizeName(error), typeof error?.message === "string" ? error.message : ""]; }
+  catch { return ["throws", typeof error, ""]; }
+}
+function sanitizeSignature(value, seen = []) {
   try {
-    if (value === null) return '["null"]';
+    if (value === null) return ["null"];
     const type = typeof value;
-    if (type === 'string' || type === 'boolean') return JSON.stringify([type, value]);
-    if (type === 'undefined' || type === 'function' || type === 'symbol') return JSON.stringify([type]);
-    if (type === 'number') return JSON.stringify(['number', Number.isNaN(value) ? 'NaN' : Object.is(value, -0) ? '-0' : String(value)]);
-    if (type === 'bigint') return JSON.stringify(['bigint', String(value)]);
-    const cycle = path.indexOf(value);
-    if (cycle >= 0) return JSON.stringify(['cycle', cycle]);
-    const next = path.concat([value]);
-    const keys = Reflect.ownKeys(value).sort((a, b) => {
-      const x = sanitizeKey(a), y = sanitizeKey(b);
-      return x < y ? -1 : x > y ? 1 : 0;
-    });
-    const entries = keys.map(key => {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      let read;
-      try { read = sanitizeSignature(value[key], next); }
-      catch (error) { read = JSON.stringify(['throws', ...sanitizeThrown(error)]); }
-      return [String(key), descriptor.enumerable, 'value' in descriptor ? 'data' : 'accessor', read];
-    });
-    return JSON.stringify([Array.isArray(value) ? 'array' : 'object', entries]);
-  } catch (error) { return JSON.stringify(['throws', ...sanitizeThrown(error)]); }
-}
-function sanitizeMutation(array, index, label, write) {
-  const before = sanitizeSignature(array);
-  try { write(); return true; }
-  catch (error) {
-    if (before !== sanitizeSignature(array)) {
-      try { nonAtomicFailures.push({ array: label, index, name: sanitizeThrown(error)[0] }); } catch {}
+    if (type === "string" || type === "boolean") return [type, value];
+    if (type === "number") return ["number", value !== value ? "NaN" : value === 0 && 1 / value < 0 ? "-0" : String(value)];
+    if (type === "bigint") return ["bigint", String(value)];
+    if (type !== "object") return [type];
+    const cycle = seen.indexOf(value); if (cycle !== -1) return ["cycle", cycle];
+    const path = seen.concat(value), entries = [];
+    for (const key of sanitizeKeys(value).map(String).sort()) {
+      let read; try { read = sanitizeSignature(value[key], path); } catch (error) { read = sanitizeThrow(error); }
+      let d, enumerable, kind = "unknown"; try { d = sanitizeDescriptor(value, key); } catch {}
+      if (d) { enumerable = d.enumerable; kind = "value" in d ? "data" : typeof d.get === "function" ? (typeof d.set === "function" ? "accessor:get,set" : "accessor:get") : "accessor:set"; }
+      entries.push([key, enumerable, kind, read]);
     }
-    return false;
-  }
+    return [sanitizeIsArray(value) ? "array" : "object", entries];
+  } catch (error) { return sanitizeThrow(error); }
+}
+function sanitizeEqual(a, b) {
+  if (a === b) return true;
+  if (!sanitizeIsArray(a) || !sanitizeIsArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (!sanitizeEqual(a[i], b[i])) return false;
+  return true;
 }
 export function sanitizeApplyDecision(messages, index, decision) {
   try {
-    if (decision?.action === 'remove' && index >= 0 && index < messages.length) {
-      return sanitizeMutation(messages, index, 'messages', () => {
-        Array.prototype.splice.call(messages, index, 1);
-      });
+    if (!decision) return false;
+    const remove = decision.action === "remove";
+    if (!remove && decision.action !== "trim") return false;
+    const array = remove ? messages : decision.parts, before = sanitizeSignature(array);
+    try {
+      if (remove) sanitizeSplice.call(array, index, 1);
+      else {
+        const retained = decision.retainedParts;
+        for (let i = 0; i < retained.length; i++) array[i] = retained[i];
+        array.length = retained.length;
+      }
+    } catch (error) {
+      let atomic = false; try { atomic = sanitizeEqual(before, sanitizeSignature(array)); } catch {}
+      if (!atomic) nonAtomicFailures.push({ array: remove ? "messages" : "parts", index, name: sanitizeName(error) });
+      return false;
     }
-    if (decision?.action === 'trim') {
-      const parts = decision.parts, kept = decision.retainedParts;
-      sanitizeMutation(parts, index, 'parts', () => {
-        for (let i = 0; i < kept.length; i++) parts[i] = kept[i];
-        parts.length = kept.length;
-      });
-    }
-  } catch {}
-  return false;
+    return remove;
+  } catch { return false; }
 }

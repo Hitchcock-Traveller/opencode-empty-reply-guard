@@ -6,13 +6,16 @@ export default function sanitize(messages) {
   let index = 0;
   try {
     while (index < messages.length) {
-      const decision = classifyMessage(messages[index]);
-      if (decision?.action === 'remove') {
-        if (sanitizeApplyDecision(messages, index, decision)) continue;
-      } else if (decision?.action === 'trim') {
-        sanitizeApplyDecision(messages, index, decision);
-      }
-      index += 1;
+      let decision = null;
+      try { decision = classifyMessage(messages[index]); } catch {}
+      try {
+        if (decision && decision.action === "remove") {
+          if (sanitizeApplyDecision(messages, index, decision)) continue;
+        } else if (decision && decision.action === "trim") {
+          sanitizeApplyDecision(messages, index, decision);
+        }
+      } catch {}
+      index++;
     }
   } catch {}
   return messages;
