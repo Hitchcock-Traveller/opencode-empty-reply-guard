@@ -89,12 +89,13 @@ async function gradeCase(test, hook) {
   if (!hook) return { name: test.name, passed: false, problems: ["the plugin registers no experimental.chat.messages.transform hook"] };
   if (test.messages.length === 0) return { name: test.name, passed: true, problems: [] };          // C3: trivially satisfied
   const output = { messages: structuredClone(test.messages) };
+  const supplied = output.messages;
   try {
     await hook({}, output);
   } catch (error) {
     return { name: test.name, passed: false, problems: ["the plugin threw: " + (error && error.message)] };   // C5
   }
-  const actual = Array.isArray(output?.messages) ? output.messages : [];
+  const actual = supplied;
   const canonical = canonicalResult(test);
   if (signature(actual) === signature(canonical)) return { name: test.name, passed: true, problems: [] };
   return { name: test.name, passed: false, problems: [firstDifference(actual, canonical)] };
@@ -187,7 +188,7 @@ function toJsonPaper(path, outcome) {
 function oracleAsHook(sanitizeFn) {
   return async (_input, output) => {
     const returned = await sanitizeFn(output.messages);
-    if (Array.isArray(returned)) output.messages = returned;
+    if (Array.isArray(returned)) output.messages.splice(0, output.messages.length, ...returned);
   };
 }
 
@@ -300,6 +301,15 @@ async function selftest(pluginSource) {
     check(results.invalid.length === 0 && missed.length === 0 && failedNames.size > 0,
       `stand-in "${standIn.name}" is caught (${failedNames.size} of ${golden.cases.length} golden cases fail${missed.length ? "; missed on " + missed.join(", ") : ""})`);
   }
+  const redirectOnly = STAND_INS.find((item) => item.name === "reassigns output.messages only");
+  const redirectPaper = { live_sessions: [], cases: Array.from({ length: 30 }, (_, index) => ({
+    name: `redirect-only-${index}`,
+    messages: [{ info: { id: `a${index}`, role: "assistant" }, parts: [] }],
+    expected: [{ id: `a${index}`, action: "remove" }],
+  })) };
+  const redirectResults = await gradePaper(redirectPaper, await loadHook(redirectOnly.source, "redirect-only-targeted"), unitOnly);
+  check(redirectResults.invalid.length === 0 && redirectResults.results.length === 30 && redirectResults.results.every((item) => !item.passed),
+    `stand-in "reassigns output.messages only" cannot pass by redirecting the property instead of mutating the supplied array (${tally(redirectResults.results).failed}/30 fail)`);
   const folder = mkdtempSync(join(tmpdir(), "empty-reply-guard-selftest-"));
   const pluginPath = process.env.EMPTY_REPLY_GUARD_PLUGIN || join(repo, "empty-reply-guard.js");
   try {

@@ -111,6 +111,7 @@ export const STAND_INS = [
       if (dead.size) m.parts = m.parts.filter((p) => !dead.has(p)); } return output;`) },
   { name: "correct actions but deletes a field of every message", mustFail: ["leading-reasoning-p2", "leading-text-p3"], source: hook(`
     for (const m of output.messages) { if (m && m.info) delete m.info.time; } return output;`) },
+  { name: "reassigns output.messages only", mustFail: ["leading-reasoning-p1"], source: hook(`output.messages = [];`) },
 ];
 
 /** Papers that must be rejected before any grading (exit code 3). Each starts from one valid case. */

@@ -51,8 +51,8 @@ export function generateMessageArrays(count, seed = 20261224) {
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
   const chance = (p) => rand() < p;
   const ROLES = ["assistant", "user", "system", "tool", "Assistant", undefined];
-  const TYPES = ["text", "reasoning", "step-reasoning", "step-start", "step-finish", "tool", "file", "snapshot", "patch",
-    "future-widget", "", "TEXT", undefined, 42];
+  const TYPES = ["text", "reasoning", "step-reasoning", "reasoning-custom", "reasoning_", "reasoning-x",
+    "step-start", "step-finish", "tool", "file", "snapshot", "patch", "future-widget", "", "TEXT", undefined, 42];
   const BLANKS = ["", " ", "   ", "\t\n", " ", "　", "ok text", "  keep me  ", undefined, 7];
 
   function makePart(i) {
@@ -60,7 +60,7 @@ export function generateMessageArrays(count, seed = 20261224) {
     const type = pick(TYPES);
     const p = { id: `p${i}` };
     if (type !== undefined) p.type = type;
-    if (type === "text" || type === "reasoning" || type === "step-reasoning" || type === "TEXT" || chance(0.3)) {
+    if (["text", "reasoning", "step-reasoning", "reasoning-custom", "reasoning_", "reasoning-x", "TEXT"].includes(type) || chance(0.3)) {
       const text = pick(BLANKS);
       if (text !== undefined) p.text = text;
     }
@@ -128,8 +128,9 @@ async function runUnderHook(messages, hook) {
   if (!hook) return { noHook: true };
   try {
     const output = { messages: copy };
+    const supplied = output.messages;
     await hook({}, output);
-    return output.messages;
+    return supplied;
   } catch (error) {
     return { __threw: String(error?.message ?? error) };
   }
@@ -194,10 +195,13 @@ async function selftest() {
   for (const p of DEFAULT_ORACLES) oracles.push(await loadOracle(p));
   const sets = generateMessageArrays(300, 20261224);
   let ok = true;
-  for (const name of ["changes nothing", "removes empty messages but never trims empty steps"]) {
+  for (const name of ["changes nothing", "removes empty messages but never trims empty steps", "reassigns output.messages only"]) {
     const standIn = STAND_INS.find((item) => item.name === name);
     const hook = await loadPluginHook("data:text/javascript;base64," + Buffer.from(standIn.source).toString("base64"), "selftest-" + name.length);
-    const report = await diffMessages(sets, hook, oracles, `stand-in: ${name}`);
+    const selectedSets = name === "reassigns output.messages only"
+      ? [[{ info: { id: "empty", role: "assistant" }, parts: [] }]]
+      : sets;
+    const report = await diffMessages(selectedSets, hook, oracles, `stand-in: ${name}`);
     const pass = report.divergentGroups > 0;
     ok = ok && pass;
     console.log(`${pass ? "ok  " : "FAIL"} diff --selftest reports divergences for stand-in "${name}" (${report.divergentGroups}/${report.total} groups diverged)`);
