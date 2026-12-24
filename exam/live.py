@@ -2,10 +2,11 @@
 """Live exam: write the sessions an examiner model specified into the real opencode database, continue each of them
 through the real command line with real models, check the outcome, and remove the sessions again.
 
-The examiner never saw the plugin source. Its sessions are materialised exactly as written (no correction): a
-"poisoned" session must get a normal reply although its history contains a content-less assistant step; a
-"healthy" session must get a normal reply and must not be touched by the plugin. Every session is run with every
-model given, so the plugin is cross-checked across model families.
+The examiner never saw the plugin source. Its sessions are materialised as the examiner wrote them; only missing
+storage fields required by opencode's message schema and also written by real opencode (time/metadata/cost/tokens)
+are backfilled. A "poisoned" session must get a normal reply although its history contains a content-less assistant
+step; a "healthy" session must get a normal reply and must not be touched by the plugin. Every session is run with
+every model given, so the plugin is cross-checked across model families.
 
 Before any session is written the paper's usable cases are asked from the grader (spec D, narrowed plan):
   node exam/grade.mjs --exclude-invalid-cases --oracle <module> [--oracle <module>] --json <paper>
@@ -24,7 +25,7 @@ sessions, or plugin missing; 3 BLOCKED or no usable case (no verdict).
   python exam/live.py exam/papers/<examiner>.json [--models a/b,c/d] [--keep] [--agent NAME] [--dry-run]
                      [--oracle module]...
 """
-import argparse, hashlib, importlib.util, json, os, re, shutil, sqlite3, subprocess, sys, time
+import argparse, copy, hashlib, importlib.util, json, os, re, shutil, sqlite3, subprocess, sys, time
 
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -113,9 +114,22 @@ def materialise(paper_name, session, model, agent, number):
             con.execute("insert into message (id, session_id, time_created, time_updated, data) values (?,?,?,?,?)",
                         (mid, sid, now + index, now + index, json.dumps(data)))
             for position, part in enumerate(message["parts"]):
+                stored_part = copy.deepcopy(part)
+                ts = now + index
+                part_type = stored_part.get("type")
+                if part_type == "tool" and isinstance(stored_part.get("state"), dict):
+                    state = stored_part["state"]
+                    state.setdefault("metadata", {})
+                    state.setdefault("time", {"start": ts, "end": ts + 1})
+                elif part_type == "step-finish":
+                    stored_part.setdefault("tokens", {"total": 0, "input": 0, "output": 0, "reasoning": 0,
+                                                      "cache": {"read": 0, "write": 0}})
+                    stored_part.setdefault("cost", 0)
+                elif part_type in ("text", "reasoning"):
+                    stored_part.setdefault("time", {"start": ts, "end": ts + 1})
                 con.execute("insert into part (id, message_id, session_id, time_created, time_updated, data) values (?,?,?,?,?,?)",
                             (seed_scratch.mkid("prt_", base, slot + 11 + 5 * index, "GUARDEXAMP%04d" % position), mid, sid, now + index, now + index,
-                             json.dumps(part)))
+                             json.dumps(stored_part)))
         con.execute("COMMIT")
         return sid
     except Exception:

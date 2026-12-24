@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Unit tests for exam/live.py (spec section D). No network, no real opencode session, no real database."""
 import contextlib
+import copy
 import importlib.util
 import io
 import json
@@ -29,6 +30,23 @@ MINIMAL_SESSION = {
     "history": [
         {"info": {"role": "user"}, "parts": [{"type": "text", "text": "Hello."}]},
         {"info": {"role": "assistant"}, "parts": [{"type": "step-start"}, {"type": "reasoning", "text": ""}]},
+    ],
+}
+
+HEALTHY_TOOL_SESSION = {
+    "name": "healthy-tool",
+    "kind": "healthy",
+    "new_user_message": "Reply with exactly: OK.",
+    "history": [
+        {"info": {"role": "user"}, "parts": [{"type": "text", "text": "Read a file."}]},
+        {"info": {"role": "assistant"}, "parts": [
+            {"type": "step-start"},
+            {"type": "tool", "tool": "read", "callID": "call-1", "state": {
+                "status": "completed", "input": {"filePath": "a.txt"}, "output": "contents", "title": "read"}},
+            {"type": "step-finish", "reason": "stop"},
+            {"type": "text", "text": "Done."},
+            {"type": "reasoning", "text": "Checked."},
+        ]},
     ],
 }
 
@@ -100,6 +118,64 @@ class SessionIdTests(unittest.TestCase):
             self.assertEqual(messages, 2)
             self.assertEqual(parts, 3)
             self.assertLess(newest, int(time.time() * 1000))
+
+    def test_materialise_backfills_tool_storage_fields_without_mutating_exam_input(self):
+        session = copy.deepcopy(HEALTHY_TOOL_SESSION)
+        original = copy.deepcopy(session)
+        with tempfile.TemporaryDirectory() as temporary:
+            db = os.path.join(temporary, "opencode.db")
+            make_db(db)
+            with patch.dict(os.environ, {"OPENCODE_DB": db}):
+                sid = live.materialise("paperA", session, "kimi-coding/k3.1-pro", "build", 1)
+                con = sqlite3.connect(db)
+                try:
+                    rows = con.execute("select data, time_created from part where session_id = ?", (sid,)).fetchall()
+                finally:
+                    con.close()
+
+        self.assertEqual(session, original)
+        stored = [(json.loads(row[0]), row[1]) for row in rows]
+        tool, created = next((part, stamp) for part, stamp in stored if part["type"] == "tool")
+        state = tool["state"]
+        self.assertIn("time", state)
+        self.assertIsInstance(state["time"]["start"], int)
+        self.assertIsInstance(state["time"]["end"], int)
+        self.assertEqual(state["time"], {"start": created, "end": created + 1})
+        self.assertIn("metadata", state)
+        self.assertEqual(state["metadata"], {})
+        self.assertEqual(state["status"], "completed")
+        self.assertEqual(state["input"], {"filePath": "a.txt"})
+        self.assertEqual(state["output"], "contents")
+        self.assertEqual(state["title"], "read")
+
+    def test_materialise_backfills_step_finish_text_and_reasoning_storage_fields(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            db = os.path.join(temporary, "opencode.db")
+            make_db(db)
+            with patch.dict(os.environ, {"OPENCODE_DB": db}):
+                sid = live.materialise("paperA", HEALTHY_TOOL_SESSION, "kimi-coding/k3.1-pro", "build", 1)
+                con = sqlite3.connect(db)
+                try:
+                    rows = con.execute("select data, time_created from part where session_id = ?", (sid,)).fetchall()
+                finally:
+                    con.close()
+
+        stored = [(json.loads(row[0]), row[1]) for row in rows]
+        finish, _created = next((part, stamp) for part, stamp in stored if part["type"] == "step-finish")
+        self.assertEqual(finish["tokens"], {
+            "total": 0, "input": 0, "output": 0, "reasoning": 0, "cache": {"read": 0, "write": 0}})
+        self.assertEqual(finish["cost"], 0)
+        self.assertEqual(finish["reason"], "stop")
+        for kind in ("text", "reasoning"):
+            matches = [(part, stamp) for part, stamp in stored if part["type"] == kind]
+            self.assertTrue(matches)
+            for part, created in matches:
+                self.assertIn("time", part)
+                self.assertIsInstance(part["time"]["start"], int)
+                self.assertIsInstance(part["time"]["end"], int)
+                self.assertEqual(part["time"], {"start": created, "end": created + 1})
+        step_start, _created = next((part, stamp) for part, stamp in stored if part["type"] == "step-start")
+        self.assertEqual(step_start, {"type": "step-start"})
 
     def test_cleanup_deletes_only_the_ids_of_this_invocation(self):
         with tempfile.TemporaryDirectory() as temporary:
