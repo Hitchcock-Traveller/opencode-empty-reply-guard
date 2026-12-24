@@ -1,0 +1,19 @@
+{"line":"header","probe":"self-test of r7-rules.mjs against the stated results of v5","node":"v24.18.0"}
+{"line":"case","name":"K.1 (1) Kimi's counterexample: Map with prototype Object.prototype","expected":"INVALID","got":"INVALID","ok":true,"reason":"essages.0.parts.0.state: identity check names it — isMap"}
+{"line":"case","name":"K.1 (3) ordinary object {x:1}","expected":"valid","got":"valid","ok":true}
+{"line":"case","name":"K.1 (3) object whose prototype is null","expected":"valid","got":"valid","ok":true}
+{"line":"case","name":"K.1 row 4: Date with prototype Object.prototype","expected":"INVALID","got":"INVALID","ok":true,"reason":"essages.0.parts.0.state: identity check names it — isDate"}
+{"line":"case","name":"K.1 row 16: WeakRef with prototype Object.prototype","expected":"INVALID","got":"INVALID","ok":true,"reason":"essages.0.parts.0.state: identity check names it — WeakRef (WeakRef.prototype.deref)"}
+{"line":"case","name":"K.1 row 17: FinalizationRegistry with prototype Object.prototype","expected":"INVALID","got":"INVALID","ok":true,"reason":"essages.0.parts.0.state: identity check names it — FinalizationRegistry (FinalizationRegistry.prototype.unregister)"}
+{"line":"case","name":"K.2 (1) DeepSeek's counterexample: n:1, get x(){return this.n++}","expected":"INVALID","got":"INVALID","ok":true,"reason":"essages.0.parts.0.x: the two reads differ (first value [\"number\",\"2\"], second value [\"number\",\"3\"])"}
+{"line":"case","name":"K.2 (2) stable: get x(){return 1}","expected":"valid","got":"valid","ok":true}
+{"line":"case","name":"K.2 (2) another, equal object on every read: get x(){return [1]}","expected":"valid","got":"valid","ok":true}
+{"line":"case","name":"K.2 (2) throws a new TypeError(\"boom\") on every read","expected":"valid","got":"valid","ok":true}
+{"line":"case","name":"K.2 (2) setter and no getter","expected":"valid","got":"valid","ok":true}
+{"line":"case","name":"K.2 (3) returns on the first read, throws on the second","expected":"INVALID","got":"INVALID","ok":true,"reason":"he two recordings differ (C7 (v5) — the paper does not change while it is validated)"}
+{"line":"case","name":"K.2 (3) throws on the first read, returns on the second","expected":"INVALID","got":"INVALID","ok":true,"reason":"he two recordings differ (C7 (v5) — the paper does not change while it is validated)"}
+{"line":"case","name":"K.2 (3) throws with another message on the second read","expected":"INVALID","got":"INVALID","ok":true,"reason":"essages.0.parts.0.x: the two reads differ (first throws TypeError: read 1, second throws TypeError: read 2)"}
+{"line":"case","name":"K.2 residual / F20: z:0, get a(){this.z++; return 1}","expected":"INVALID","got":"INVALID","ok":true,"reason":"he two recordings differ (C7 (v5) — the paper does not change while it is validated)"}
+{"line":"identity","value":"Map with prototype Object.prototype","hit":"isMap"}
+{"line":"identity","value":"ordinary object","hit":null}
+{"line":"summary","cases":15,"failed":0}

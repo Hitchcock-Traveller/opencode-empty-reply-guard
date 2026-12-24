@@ -1,0 +1,243 @@
+[
+ {
+  "kind": "ISSUE",
+  "header": "grader:G1",
+  "fields": {
+   "severity": "bug",
+   "where": "gradeCase, after `actual.action === 'trim'`",
+   "quote": "the parts of those steps are unchanged and keep their original order.",
+   "what": "A plugin that removes an empty step but also mutates a retained part is reported as trim with sent_parts matching, so the case passes.",
+   "correct": "A trim outcome must also require the retained parts and message info to be unchanged; only the empty-step parts are gone.",
+   "current": "gradeCase compares only part IDs after a trim; it skips the stable(original) equality check unless actual.action is keep.",
+   "fix": "After sent_parts comparison, if actual.action is trim also require stable(original) === before[index].json, and report a problem if not.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "s1",
+        "type": "step-start"
+       },
+       {
+        "id": "e",
+        "type": "reasoning",
+        "text": ""
+       },
+       {
+        "id": "s2",
+        "type": "step-start"
+       },
+       {
+        "id": "t",
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "trim",
+      "sent_parts": [
+       "s2",
+       "t"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "grader:G2",
+  "fields": {
+   "severity": "bug",
+   "where": "gradeCase, per-message `retained` and `sent_parts` checks",
+   "quote": "The relative order of the retained messages never changes.",
+   "what": "A plugin that swaps two retained messages passes because the grader checks only that each original object is still present and unchanged.",
+   "correct": "The grader must verify the retained messages appear at the same positions relative to each other as in the input.",
+   "current": "No position or order check exists; messages.includes(original) is true after a swap and both messages are reported keep.",
+   "fix": "Build an order map from retained originals via messages.indexOf(original) and compare it to the expected input order, or compare messages order directly.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     },
+     {
+      "info": {
+       "id": "u2",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p2",
+        "type": "text",
+        "text": "bye"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "u1",
+      "action": "keep",
+      "sent_parts": [
+       "p1"
+      ]
+     },
+     {
+      "id": "u2",
+      "action": "keep",
+      "sent_parts": [
+       "p2"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "grader:G3",
+  "fields": {
+   "severity": "bug",
+   "where": "gradeCase, `partIds` and sent_parts comparison for malformed input",
+   "quote": "For malformed input, the expected outcome of the malformed message itself is keep.",
+   "what": "A null message or non-array parts left unchanged is reported as sending null instead of required [], so a valid malformed case fails.",
+   "correct": "For a message with no reportable parts, the actual sent-part list should be [], not null, and should match sent_parts [].",
+   "current": "partIds returns null for a message that is not an object or whose parts is not an array; sent comparison then prints requires sending [], the plugin sends null.",
+   "fix": "Make partIds return [] whenever there is no reportable parts array, including null message; keep null only for the remove action.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     },
+     null
+    ],
+    "expected": [
+     {
+      "id": "u1",
+      "action": "keep",
+      "sent_parts": [
+       "p1"
+      ]
+     },
+     {
+      "id": null,
+      "action": "keep",
+      "sent_parts": []
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "grader:G4",
+  "fields": {
+   "severity": "bug",
+   "where": "process exit line and ungradeable tally",
+   "quote": "cases whose expected entries do not line up with the input messages are reported as ungradeable",
+   "what": "A paper containing only ungradeable cases exits zero because totalFailed is zero, so the run can be treated as a pass.",
+   "correct": "Invalid papers with ungradeable cases must make the grader exit non-zero or otherwise be rejected; a pass requires at least one gradeable case and no failures.",
+   "current": "Exit code depends only on totalFailed, not totalUngradeable; it prints ALL GRADEABLE CASES PASS even when every case is ungradeable.",
+   "fix": "Exit non-zero when totalUngradeable > 0, or add a separate reject status that CI treats as failure.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     }
+    ],
+    "expected": []
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "grader:G5",
+  "fields": {
+   "severity": "gap",
+   "where": "gradeCase guard `!test.messages.length`",
+   "quote": "messages: an array of items shaped",
+   "what": "An empty messages array with empty expected is valid input and must be a trivially passing case, but the grader marks it ungradeable.",
+   "correct": "The case should be graded: sanitize receives [], no messages are removed or trimmed, and expected [] matches.",
+   "current": "The guard treats zero messages as ungradeable and returns before running the plugin.",
+   "fix": "Remove `!test.messages.length`; require only Array.isArray(test.messages) and matching expected length, and let the loop handle zero entries.",
+   "case": {
+    "messages": [],
+    "expected": []
+   }
+  }
+ },
+ {
+  "kind": "META",
+  "header": "M1",
+  "fields": {
+   "name": "trim must also be deep-equal",
+   "stand_in": "A sanitizeMessages function that, for an assistant message with one empty step and one non-empty step, splices out the empty step and changes the retained text part text to y.",
+   "detected": "The grader must print FAIL for the case with a problem such as trim changed the message or stable mismatch; it must not pass."
+  }
+ },
+ {
+  "kind": "META",
+  "header": "M2",
+  "fields": {
+   "name": "retained order is checked",
+   "stand_in": "A sanitizeMessages function that swaps the first two messages of any array of length at least two.",
+   "detected": "The grader must print FAIL for a case expecting both messages keep, with a problem like retained message order changed."
+  }
+ },
+ {
+  "kind": "META",
+  "header": "M3",
+  "fields": {
+   "name": "malformed null keep with empty sent parts",
+   "stand_in": "A no-op sanitizeMessages and a paper case whose messages are [user message, null] and whose null expected entry is keep with sent_parts [].",
+   "detected": "The grader must pass that case; it must not print requires sending [], the plugin sends null."
+  }
+ },
+ {
+  "kind": "META",
+  "header": "M4",
+  "fields": {
+   "name": "ungradeable paper cannot exit zero",
+   "stand_in": "A paper with one case whose messages array has one message and expected array is empty, and a no-op sanitizeMessages.",
+   "detected": "The grader must report the case as ungradeable and must exit non-zero or otherwise reject the paper, not print a pass."
+  }
+ }
+]

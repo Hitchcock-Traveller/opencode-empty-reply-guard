@@ -1,0 +1,77 @@
+[
+ {
+  "item": 1,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 2,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 3,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 4,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 5,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 6,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 7,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 8,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 9,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 10,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 11,
+  "decision": "object",
+  "reason": "An unstable accessor passes validation and can fail a correct plugin."
+ },
+ {
+  "item": 12,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 13,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 14,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 15,
+  "decision": "confirm",
+  "reason": ""
+ }
+]

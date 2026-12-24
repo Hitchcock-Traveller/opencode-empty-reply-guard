@@ -1,0 +1,60 @@
+rewrite.mjs
+```js
+export const nonAtomicFailures = [];
+const sanitizeName = (e) => { try { return e && typeof e.name === 'string' ? e.name : (e === null ? 'null' : typeof e); } catch { return 'error'; } };
+const sanitizeMsg = (e) => { try { return e && typeof e.message === 'string' ? e.message : ''; } catch { return ''; } };
+const sanitizeKey = (k) => typeof k === 'symbol' ? 's:' + String(k) : 'k:' + k;
+const sanitizeCmp = (a, b) => { const x = sanitizeKey(a), y = sanitizeKey(b); return x < y ? -1 : x > y ? 1 : 0; };
+const sanitizeSign = (v, seen) => {
+  if (v === null) return ['null'];
+  const t = typeof v;
+  if (t === 'string') return ['string', v];
+  if (t === 'boolean') return ['boolean', v];
+  if (t === 'undefined') return ['undefined'];
+  if (t === 'number') return ['number', Number.isNaN(v) ? 'NaN' : (Object.is(v, -0) ? '-0' : String(v))];
+  if (t === 'bigint') return ['bigint', String(v)];
+  if (t === 'symbol') return ['symbol'];
+  if (t === 'function') return ['function'];
+  if (t !== 'object') return ['unknown', t];
+  const j = seen.indexOf(v);
+  if (j >= 0) return ['cycle', j];
+  const ns = [].concat(seen, [v]);
+  let keys, entries = [];
+  try { keys = Reflect.ownKeys(v).sort(sanitizeCmp); } catch (e) { return ['throws', sanitizeName(e), sanitizeMsg(e)]; }
+  for (const k of keys) {
+    let d;
+    try { d = Object.getOwnPropertyDescriptor(v, k); } catch (e) { entries.push([sanitizeKey(k), false, 'd-throws', sanitizeName(e)]); continue; }
+    const en = d && d.enumerable !== false;
+    let kind, read;
+    if (d && 'value' in d) { kind = 'data'; read = sanitizeSign(d.value, ns); }
+    else if (d && (typeof d.get === 'function' || typeof d.set === 'function')) {
+      kind = (typeof d.get === 'function' ? 'get' : '') + (typeof d.set === 'function' ? ',set' : '').replace(/^,/, '');
+      if (typeof d.get === 'function') { try { read = sanitizeSign(d.get.call(v), ns); } catch (e) { read = ['throws', sanitizeName(e), sanitizeMsg(e)]; } }
+      else read = ['undefined'];
+    } else { kind = 'none'; read = ['undefined']; }
+    entries.push([sanitizeKey(k), en, kind, read]);
+  }
+  return [Array.isArray(v) ? 'array' : 'object', v.length, entries];
+};
+const sanitizeSignature = (v) => { try { return sanitizeSign(v, []); } catch (e) { return ['signature-throws', sanitizeName(e)]; } };
+const sanitizeMutate = (arr, mutator, arrayName, index) => {
+  const before = sanitizeSignature(arr);
+  try { mutator(); return true; } catch (e) {
+    if (JSON.stringify(before) !== JSON.stringify(sanitizeSignature(arr))) nonAtomicFailures.push({ array: arrayName, index, name: sanitizeName(e) });
+    return false;
+  }
+};
+export function sanitizeApplyDecision(messages, index, decision) {
+  try {
+    if (!Array.isArray(messages) || index < 0 || index >= messages.length || !decision || typeof decision !== 'object') return false;
+    if (decision.action === 'remove') return sanitizeMutate(messages, () => messages.splice(index, 1), 'messages', index);
+    if (decision.action === 'trim') {
+      const parts = decision.parts;
+      if (!Array.isArray(parts) || !Array.isArray(decision.retainedParts)) return false;
+      sanitizeMutate(parts, () => parts.splice(0, parts.length, ...decision.retainedParts), 'parts', index);
+      return false;
+    }
+    return false;
+  } catch { return false; }
+}
+```

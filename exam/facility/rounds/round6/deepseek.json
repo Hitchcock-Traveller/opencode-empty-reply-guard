@@ -1,0 +1,95 @@
+[
+ {
+  "kind": "SIGNOFF",
+  "header": "",
+  "fields": {
+   "text": "object"
+  }
+ },
+ {
+  "kind": "J6",
+  "header": "1 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "2 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "3 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "4 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "5 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "6 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "7 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "8 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "9 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "10 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "11 object",
+  "fields": {
+   "reason": "An unstable accessor passes validation and can fail a correct plugin."
+  }
+ },
+ {
+  "kind": "J6",
+  "header": "12 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "13 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "14 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "J6",
+  "header": "15 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "OBJECTION",
+  "header": "J.6.11",
+  "fields": {
+   "reason": "An unstable accessor passes validation and can fail a correct plugin; the Limit is a rule with no enforcement.",
+   "counterexample": "Module case with a kept part p={id:\"p\",type:\"custom\",n:1,get x(){return this.n++}} and expected keep with sent_parts:[\"p\"]. Before the hook the signature records x=1; a correct no-op plugin leaves the part unchanged; after the hook the signature reads x=2, so the correct plugin FAILS.",
+   "required_change": "Before grading, read every accessor twice and compare the value signature or thrown name/message; if the two reads differ, make the paper INVALID. Keep the residual Limit only after that check."
+  }
+ }
+]

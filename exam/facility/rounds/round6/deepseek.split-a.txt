@@ -1,0 +1,37 @@
+SIGNOFF object
+J6 1 confirm
+END
+J6 2 confirm
+END
+J6 3 confirm
+END
+J6 4 confirm
+END
+J6 5 confirm
+END
+J6 6 confirm
+END
+J6 7 confirm
+END
+J6 8 confirm
+END
+J6 9 confirm
+END
+J6 10 confirm
+END
+J6 11 object
+reason: An unstable accessor passes validation and can fail a correct plugin.
+END
+J6 12 confirm
+END
+J6 13 confirm
+END
+J6 14 confirm
+END
+J6 15 confirm
+END
+OBJECTION J.6.11
+reason: An unstable accessor passes validation and can fail a correct plugin; the Limit is a rule with no enforcement.
+counterexample: Module case with a kept part p={id:"p",type:"custom",n:1,get x(){return this.n++}} and expected keep with sent_parts:["p"]. Before the hook the signature records x=1; a correct no-op plugin leaves the part unchanged; after the hook the signature reads x=2, so the correct plugin FAILS.
+required_change: Before grading, read every accessor twice and compare the value signature or thrown name/message; if the two reads differ, make the paper INVALID. Keep the residual Limit only after that check.
+END

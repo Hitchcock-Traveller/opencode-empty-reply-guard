@@ -1,0 +1,61 @@
+[
+ {
+  "kind": "ISSUE",
+  "header": "live:L1",
+  "fields": {
+   "severity": "bug",
+   "where": "main, validate_live lookup before materialise",
+   "quote": "errors = seed_scratch.__dict__.get",
+   "what": "A paper with three otherwise valid sessions, one assistant info carrying summary: true, is inadmissible; materialise drops that field and turns the message into an ordinary assistant, so the run can pass.",
+   "correct": "Reject the paper before any database write; an invalid live specification has no live verdict.",
+   "current": "The validator is never called; assistant data is rebuilt without summary, and no gate rejects the paper.",
+   "fix": "Require validate_live to exist and call it on the parsed paper before materialise. Any error, or absence, returns 2 before a write transaction or model run."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "live:L2",
+  "fields": {
+   "severity": "bug",
+   "where": "main, models parsing and final return",
+   "quote": "if item.strip()",
+   "what": "With --models '' or a comma-only value, models is empty; both loops execute zero times, yet failures is empty and main returns 0.",
+   "correct": "A live pass requires at least one model and one completed run per required session; zero runs is an input error or INCONCLUSIVE, never PASS.",
+   "current": "It prints LIVE EXAM ... 0 runs, 0 failed and returns 0.",
+   "fix": "If models is empty, print an input error and return 2. Require run count == len(models) times three after validation before returning 0."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "live:L3",
+  "fields": {
+   "severity": "bug",
+   "where": "run, outcome classification, and passed",
+   "quote": "except subprocess.TimeoutExpired:",
+   "what": "If the live index omits a requested model, opencode can fail before plugin loading; the harness counts that as plugin failure. A timeout is likewise unconditionally failed.",
+   "correct": "Unavailable models, auth/gateway/CLI failures, and timeouts are INCONCLUSIVE; only a completed request with no provider rejection can pass.",
+   "current": "There is no preflight or infrastructure state; TIMEOUT and nonzero/empty outcomes enter failures. A poisoned result with exit 0, reply x, fixes 1, and that error still satisfies passed.",
+   "fix": "Preflight executable and model availability. Classify model-not-found, auth, gateway, startup, and timeout outcomes as INCONCLUSIVE and diagnose/retry them. Require exit 0, nonempty reply, empty error, and the log condition for PASS."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "live:L4",
+  "fields": {
+   "severity": "risk",
+   "where": "run, deterministic session ids, and cleanup",
+   "quote": "if not args.keep:",
+   "what": "After --keep, rerunning the same paper reuses sid and materialise raises on the duplicate; separately, an absent GUARD_LOG makes run raise. Neither path reaches cleanup.",
+   "correct": "Missing log means zero fixes, not an exception; every exit path must clean, and repeated invocations must not collide.",
+   "current": "cleanup is after the loops only; sid has no invocation nonce, and the log is opened unconditionally.",
+   "fix": "Treat a missing log as empty. Wrap materialise/run in try/finally and clean unless --keep; add a per-invocation nonce to sid or remove the stale row first."
+  }
+ },
+ {
+  "kind": "DECISION_RULE",
+  "header": "",
+  "fields": {
+   "text": "PASS only when every paper is admissible, every case is gradeable and matches its contract expected result, and the live validator accepts exactly three sessions. Every requested model must complete: poisoned runs need exit 0, nonempty reply, no provider rejection, and a current TRIM/REMOVE log; healthy runs need exit 0, nonempty reply, no rejection, and no such log. Any ungradeable case, invalid paper, zero run, timeout, or infrastructure error blocks PASS."
+  }
+ }
+]

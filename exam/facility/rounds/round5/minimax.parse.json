@@ -1,0 +1,13 @@
+{
+ "usable": false,
+ "errors": [
+  "SIGNOFF must occur once and be approve or object",
+  "I6 must contain items 1 through 4 exactly once",
+  "reference implementation needs exactly one filename line followed by one js fence"
+ ],
+ "signoff": null,
+ "i6": [],
+ "objections": [],
+ "oracle_filename": null,
+ "oracle_source": null
+}

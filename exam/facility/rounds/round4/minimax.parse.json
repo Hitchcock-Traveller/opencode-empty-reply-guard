@@ -1,0 +1,62 @@
+{
+ "usable": false,
+ "errors": [
+  "reference implementation needs exactly one filename line followed by one js fence"
+ ],
+ "signoff": "object",
+ "vote_b6": "adopt",
+ "h11": [
+  {
+   "item": 1,
+   "decision": "object",
+   "reason": "The closed read list excludes exceptions in blankness computation, while the widened mutation fallback demands an unchanged array even when a throwing trap has already changed it. Both leave the contract without a defined, achievable per-message result."
+  },
+  {
+   "item": 2,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 3,
+   "decision": "object",
+   "reason": "Reading output.messages permits reassignment, while A6 and F9 require the supplied frozen array to remain the result. The text does not say which rule governs, so reasonable implementations receive opposite verdicts."
+  },
+  {
+   "item": 4,
+   "decision": "object",
+   "reason": "The comparator is not total: it omits A7-relevant descriptors, prototypes, internal slots and cycle targets, and ignores non-index keys of trimmed parts. These omissions allow changed retained values to pass."
+  },
+  {
+   "item": 5,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 6,
+   "decision": "confirm",
+   "reason": ""
+  }
+ ],
+ "objections": [
+  {
+   "clause": "H.1",
+   "reason": "The closed list does not cover all classification exceptions, and any mutation exception can occur after partial mutation. The contract therefore has no unique result for valid module inputs.",
+   "counterexample": "A module makes String.prototype.trim a stable throwing accessor and supplies an assistant message containing step-start and text \"\". A regex implementation removes it; a caught-trim implementation keeps it. Separately, a Proxy messages array applies every mutation trap and then throws, so rollback cannot restore it.",
+   "required_change": "Make every exception during classification computation case (v), or prescribe a non-throwing blankness operation. Restrict mutation fallback to failures before mutation, or specify and enforce rollback and reject arrays that cannot guarantee it."
+  },
+  {
+   "clause": "H.3",
+   "reason": "The result definition and the frozen-array fallback impose incompatible possible readings. Reassigning output.messages leaves the supplied array unchanged but changes the graded result.",
+   "counterexample": "JS case: messages is Object.freeze([a]), where a is an empty assistant message, and expected is keep. A plugin leaves the frozen array untouched but assigns output.messages = []. A6 says the supplied array is unchanged; H.3 grades [], and F9 says this must FAIL.",
+   "required_change": "State whether output.messages identity is contractual. To preserve A6 and F9, forbid reassignment and compare the supplied array; otherwise amend A6, the frozen golden case and F9 to permit replacement."
+  },
+  {
+   "clause": "C4",
+   "reason": "The signature is not total, and the trim canonical discards state. A retained Map can change without an own-key difference; a data property can become an accessor; a cycle can be retargeted; and trimmed parts lose non-index keys without comparison.",
+   "counterexample": "JS module: retained part p={id:\"p\",type:\"custom\",state:new Map([[\"x\",1]])}; changing the Map entry leaves S(state) unchanged. Likewise, changing p.x from data 1 to a getter returning 1, or retargeting a child cycle, passes. A trimmed parts array with own note=1 may be replaced by the correctly filtered array without note and still pass.",
+   "required_change": "Reject unsupported module values or extend S to encode internal slots, descriptor kind, inherited state and cycle targets. For trim, preserve and compare the original parts rest keys and descriptor; add corresponding F11 regressions."
+  }
+ ],
+ "oracle_filename": null,
+ "oracle_source": null
+}

@@ -1,0 +1,579 @@
+{
+ "family": "minimax",
+ "contract_issues": [
+  {
+   "severity": "bug",
+   "where": "content-bearing taxonomy for assistant file parts",
+   "quote": "a file the model attached",
+   "what": "`file` is a listed assistant type but is in neither classification list. The positive list makes a file-only step empty, contradicting the table's description of the file as model content.",
+   "correct": "A valid attached file makes its step non-empty, so the message is keep. The literal §3 list instead derives remove and can discard real content.",
+   "current": "Literal §3 classification yields remove.",
+   "fix": "Add: any object part whose type is exactly `file` is content-bearing, regardless of mime/url. Also classify text/reasoning parts failing their positive tests as never content-bearing, making the taxonomy exhaustive.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "step-start"
+       },
+       {
+        "id": "p2",
+        "type": "file",
+        "mime": "text/plain",
+        "url": "data:text/plain,hello"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "keep",
+      "sent_parts": [
+       "p1",
+       "p2"
+      ]
+     }
+    ]
+   },
+   "area": "contract",
+   "id": "C1"
+  },
+  {
+   "severity": "bug",
+   "where": "§1 safety invariant versus R3 summary/compaction exemption",
+   "quote": "even when such a message is empty",
+   "what": "§1 promises no content-less assistant step is ever sent, but R3 explicitly retains empty summary/compaction assistant messages. The contract therefore mandates the failure it promises to prevent.",
+   "correct": "The safety invariant requires remove for an empty exact-assistant message regardless of summary or mode; a mixed message is trimmed likewise.",
+   "current": "R3 requires keep for both empty messages.",
+   "fix": "Delete the summary/mode carve-out from R3 and apply R1/R2 to every exact-assistant message. If special semantics are needed, define a content-bearing replacement rather than retaining an empty step.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant",
+       "summary": true
+      },
+      "parts": []
+     },
+     {
+      "info": {
+       "id": "a2",
+       "role": "assistant",
+       "mode": "compaction"
+      },
+      "parts": []
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "remove"
+     },
+     {
+      "id": "a2",
+      "action": "remove"
+     }
+    ]
+   },
+   "area": "contract",
+   "id": "C2"
+  },
+  {
+   "severity": "bug",
+   "where": "§3 malformed-part taxonomy versus §4.1 blanket keep",
+   "quote": "For malformed input, the expected outcome of the malformed message itself is `keep`",
+   "what": "A missing-type object is explicitly never content, yet §4.1 says every malformed message is kept. In a mixed-step assistant, these rules produce trim and keep respectively.",
+   "correct": "Normative §3 requires trim: remove the empty step, retain the non-empty step unchanged, and do not let one classifiable malformed part taint the message.",
+   "current": "§4.1 requires keep with all four parts.",
+   "fix": "Replace §4.1's blanket rule: null, non-object, and missing/non-string-type parts are classified normally. Keep only a message whose role or parts cannot be read or traversed; one malformed part does not taint its message.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "step-start"
+       },
+       {
+        "id": "p2"
+       },
+       {
+        "id": "p3",
+        "type": "step-start"
+       },
+       {
+        "id": "p4",
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "trim",
+      "sent_parts": [
+       "p3",
+       "p4"
+      ]
+     }
+    ]
+   },
+   "area": "contract",
+   "id": "C3"
+  },
+  {
+   "severity": "bug",
+   "where": "R4 fallback for unreadable assistant parts versus §1 invariant",
+   "quote": "input it cannot handle is left unchanged",
+   "what": "For an exact-assistant message with non-array or throwing `parts`, R4 requires keep although content cannot be established. §1's absolute no-empty guarantee cannot then hold.",
+   "correct": "Safety-first behavior is remove whenever role is exactly assistant but parts cannot be traversed sufficiently to prove one content-bearing step; literal R4 instead says keep.",
+   "current": "R4 and §4.1 require keep for the CASE.",
+   "fix": "Make safety dominate: if role is exactly assistant and `parts` is absent, non-array, or traversal throws, remove the message before R4. Leave other unreadable messages unchanged.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": "not-an-array"
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "remove"
+     }
+    ]
+   },
+   "area": "contract",
+   "id": "C4"
+  },
+  {
+   "severity": "bug",
+   "where": "scope of frozen objects, in-place mutation, ignored return",
+   "quote": "frozen objects",
+   "what": "Freeze the outer array in the CASE. R1 requires remove, but no in-place operation can change a frozen array; R4 then requires keep, violating §1.",
+   "correct": "With an ignored return and mandatory in-place operation, no implementation can satisfy the CASE. The contract must exclude a frozen outer array or change the host API.",
+   "current": "A frozen outer array necessarily remains unchanged, so R1 cannot be met.",
+   "fix": "Define `messages` as a non-frozen ordinary Array and exclude frozen outer arrays. For frozen nested message/parts objects, allow replacing that message in the outer array with a deep-equal trimmed clone.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": []
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "remove"
+     }
+    ]
+   },
+   "area": "contract",
+   "id": "C5"
+  }
+ ],
+ "grader_issues": [
+  {
+   "severity": "bug",
+   "where": "loadSanitize and gradeCase invocation",
+   "quote": "const sanitize = mod.default?.__test?.sanitizeMessages;",
+   "what": "The grader calls an optional test helper synchronously, not the hook opencode invokes. A no-op hook with a correct helper passes; a helper that mutates after await is graded too early.",
+   "correct": "Invoke and await the message-transform hook registered by the default export, exactly as opencode does; never treat __test as the production path.",
+   "current": "The no-op hook is ignored and the helper passes. If the helper is async, grading occurs before its continuation; later mutations are omitted.",
+   "fix": "Load the default export in an opencode 1.19.5-compatible harness, obtain its registered message-transform hook, invoke it on a fresh array, and await completion. A missing hook is failure. Never substitute __test.sanitizeMessages; use a helper only after independently proving it is the same code path.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     },
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": []
+     }
+    ],
+    "expected": [
+     {
+      "id": "u1",
+      "action": "keep",
+      "sent_parts": [
+       "p1"
+      ]
+     },
+     {
+      "id": "a1",
+      "action": "remove"
+     }
+    ]
+   },
+   "area": "grader",
+   "id": "G1"
+  },
+  {
+   "severity": "bug",
+   "where": "gradeCase, per-message retained test",
+   "quote": "const retained = messages.includes(original);",
+   "what": "The grader never checks the final array as a sequence. Swapping retained messages, duplicating one, or appending a new empty assistant leaves every per-message comparison passing.",
+   "correct": "R4 fixes relative order; R3 forbids additions. The final array must contain exactly the retained messages, each once, in original order.",
+   "current": "For the CASE, a sanitizer that reverses the array is reported as keep for every message; the case passes.",
+   "fix": "After validation, build the required identity sequence from expected actions and compare it with the final array element by element and by length. Do not only test membership; reject duplicates, extras, omissions, and reorderings.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     },
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "s1",
+        "type": "step-start"
+       },
+       {
+        "id": "t1",
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     },
+     {
+      "info": {
+       "id": "u2",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p2",
+        "type": "text",
+        "text": "bye"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "u1",
+      "action": "keep",
+      "sent_parts": [
+       "p1"
+      ]
+     },
+     {
+      "id": "a1",
+      "action": "keep",
+      "sent_parts": [
+       "s1",
+       "t1"
+      ]
+     },
+     {
+      "id": "u2",
+      "action": "keep",
+      "sent_parts": [
+       "p2"
+      ]
+     }
+    ]
+   },
+   "area": "grader",
+   "id": "G2"
+  },
+  {
+   "severity": "bug",
+   "where": "gradeCase input cloning and unchanged comparisons",
+   "quote": "const messages = structuredClone(test.messages);",
+   "what": "structuredClone removes frozen/accessor states; stable is lossy and is skipped for trim. Frozen-only throws, retained-part rewrites, and undefined-field additions can all evade the verdict.",
+   "correct": "The grader must preserve malformed runtime objects and require exact retained state: R2 parts and all other fields unchanged, R3 whole kept messages unchanged, R4 no throw on frozen/accessor input.",
+   "current": "The CASE sanitizer removes s0/r0 and changes t.text; ids match, so PASS. Frozen inputs become mutable, throwing accessors cannot be encoded, and stable omits undefined.",
+   "fix": "Add a fixture format that constructs frozen objects and throwing accessors without JSON/structuredClone loss. Snapshot descriptors and values. For trim require all non-parts fields equal and final parts exactly the expected original subsequence; for keep require whole-message isDeepStrictEqual. Reject unnameable trim fixtures.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "s0",
+        "type": "step-start"
+       },
+       {
+        "id": "r0",
+        "type": "reasoning",
+        "text": ""
+       },
+       {
+        "id": "s1",
+        "type": "step-start"
+       },
+       {
+        "id": "t1",
+        "type": "text",
+        "text": "x"
+       },
+       {
+        "id": "f1",
+        "type": "step-finish",
+        "reason": "stop"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "trim",
+      "sent_parts": [
+       "s1",
+       "t1",
+       "f1"
+      ]
+     }
+    ]
+   },
+   "area": "grader",
+   "id": "G3"
+  },
+  {
+   "severity": "bug",
+   "where": "partIds and sent_parts comparison",
+   "quote": "It is required for `keep` and `trim` and must be omitted for `remove`.",
+   "what": "Null messages and non-array parts are reported with sent null. A required keep/[] is compared with null and fails; the selftest blesses omission for null.",
+   "correct": "sent_parts lists part ids. With no addressable parts, that list is empty; the malformed value must still pass only if it remains deeply unchanged.",
+   "current": "Both messages in the CASE are retained and unchanged, but the grader prints that each requires sending [] while the plugin sends null.",
+   "fix": "Normalize a retained null message, missing parts, or non-array parts to [] for sent_parts reporting, while retaining full-value equality. Update the selftest's null entry to require sent_parts: [] and reject omission.",
+   "case": {
+    "messages": [
+     null,
+     {
+      "info": {
+       "id": "m1",
+       "role": "assistant"
+      },
+      "parts": "broken"
+     }
+    ],
+    "expected": [
+     {
+      "id": null,
+      "action": "keep",
+      "sent_parts": []
+     },
+     {
+      "id": "m1",
+      "action": "keep",
+      "sent_parts": []
+     }
+    ]
+   },
+   "area": "grader",
+   "id": "G4"
+  },
+  {
+   "severity": "bug",
+   "where": "paper loop, ungradeable tally, and exit status",
+   "quote": "const results = (paper.cases ?? []).map",
+   "what": "Missing/empty cases and length-mismatched expected lists produce no failed cases. The command prints its PASS line and exits 0, so truncated or absent papers can certify the plugin.",
+   "correct": "The brief requires at least 30 aligned cases. Any invalid paper, including one ungradeable case, must be rejected as a whole with nonzero status and no plugin pass.",
+   "current": "The CASE is marked ungradeable; with no failures, exit code is 0 and the ALL GRADEABLE CASES PASS line is printed.",
+   "fix": "Parse and validate every paper before importing the plugin. Enforce schema, minimum count, unique ids, expected alignment, and required coverage. On any violation, record PAPER INVALID and exit nonzero. Never derive exit 0 from only the gradeable subset.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     }
+    ],
+    "expected": []
+   },
+   "area": "grader",
+   "id": "G5"
+  }
+ ],
+ "validation_issues": [
+  {
+   "severity": "bug",
+   "where": "validate_paper, cases-list check",
+   "quote": "if not isinstance(cases, list) or not cases:",
+   "what": "A paper with one otherwise valid case and three valid live sessions is admitted, although section 4.1 requires at least 30 cases.",
+   "correct": "Reject any paper with fewer than 30 cases; do not let a short paper produce a pass.",
+   "current": "The check requires only a nonempty list, so the one-case paper yields no error.",
+   "fix": "if len(cases) < 30: errors.append('paper must contain at least 30 cases')",
+   "area": "validation",
+   "id": "V1"
+  },
+  {
+   "severity": "bug",
+   "where": "validate_paper, malformed-message branch",
+   "quote": "if not well_formed:",
+   "what": "For a null message, expected remove satisfies the only malformed-entry check, so an answer contradicting the mandatory keep is admitted.",
+   "correct": "A null entry is malformed; section 4.1 mandates keep. This expected entry makes the paper inadmissible.",
+   "current": "The branch checks only id, then continues before action or sent_parts validation; expected remove is accepted.",
+   "fix": "if not well_formed: if entry.get('id') is not None or entry.get('action') != 'keep': errors.append(tag + ': malformed message must be expected keep') if isinstance(message, dict) and isinstance(message.get('parts'), list): validate its part ids and require sent_parts to equal their ordered ids elif entry.get('sent_parts') != []: errors.append(tag + ': malformed keep must use sent_parts []') continue",
+   "case": {
+    "messages": [
+     null
+    ],
+    "expected": [
+     {
+      "id": null,
+      "action": "remove"
+     }
+    ]
+   },
+   "area": "validation",
+   "id": "V2"
+  },
+  {
+   "severity": "bug",
+   "where": "is_content, text and reasoning blank tests",
+   "quote": "strip()",
+   "what": "A healthy live session with assistant parts step-start, text U+FEFF, step-finish is admitted; JavaScript trim removes U+FEFF, Python strip does not.",
+   "correct": "The text is blank under the contract, so the step is empty and kind healthy must be rejected.",
+   "current": "Python leaves U+FEFF, is_content returns true, _has_empty_step returns false, and the healthy session passes.",
+   "fix": "JS_TRIM = ('\\t\\n\\v\\f\\r \\u00a0\\u1680' '\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006' '\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029' '\\u202f\\u205f\\u3000\\ufeff') Use bool(text.strip(JS_TRIM)) for both text and reasoning.",
+   "area": "validation",
+   "id": "V3"
+  },
+  {
+   "severity": "bug",
+   "where": "_has_empty_step, final return",
+   "quote": "return any(step and not any(is_content(part) for part in step) for step in empty_steps)",
+   "what": "Consecutive step-start parts create an explicit zero-part empty step. A healthy session with a later text step is accepted.",
+   "correct": "A step without parts is empty. Only the nonexistent implicit step before the first step-start must be ignored.",
+   "current": "The step guard discards every zero-part step, including explicit ones, so poisoned is false.",
+   "fix": "steps, current, seen = [], [], False for part in parts: if isinstance(part, dict) and part.get('type') == 'step-start': if seen or current: steps.append(current) current, seen = [], True",
+   "else": "current.append(part) if seen or current: steps.append(current) return any(not any(is_content(p) for p in step) for step in steps)",
+   "area": "validation",
+   "id": "V4"
+  }
+ ],
+ "live_issues": [
+  {
+   "severity": "bug",
+   "where": "main, validate_live lookup before materialise",
+   "quote": "errors = seed_scratch.__dict__.get",
+   "what": "A paper with three otherwise valid sessions, one assistant info carrying summary: true, is inadmissible; materialise drops that field and turns the message into an ordinary assistant, so the run can pass.",
+   "correct": "Reject the paper before any database write; an invalid live specification has no live verdict.",
+   "current": "The validator is never called; assistant data is rebuilt without summary, and no gate rejects the paper.",
+   "fix": "Require validate_live to exist and call it on the parsed paper before materialise. Any error, or absence, returns 2 before a write transaction or model run.",
+   "area": "live",
+   "id": "L1"
+  },
+  {
+   "severity": "bug",
+   "where": "main, models parsing and final return",
+   "quote": "if item.strip()",
+   "what": "With --models '' or a comma-only value, models is empty; both loops execute zero times, yet failures is empty and main returns 0.",
+   "correct": "A live pass requires at least one model and one completed run per required session; zero runs is an input error or INCONCLUSIVE, never PASS.",
+   "current": "It prints LIVE EXAM ... 0 runs, 0 failed and returns 0.",
+   "fix": "If models is empty, print an input error and return 2. Require run count == len(models) times three after validation before returning 0.",
+   "area": "live",
+   "id": "L2"
+  },
+  {
+   "severity": "bug",
+   "where": "run, outcome classification, and passed",
+   "quote": "except subprocess.TimeoutExpired:",
+   "what": "If the live index omits a requested model, opencode can fail before plugin loading; the harness counts that as plugin failure. A timeout is likewise unconditionally failed.",
+   "correct": "Unavailable models, auth/gateway/CLI failures, and timeouts are INCONCLUSIVE; only a completed request with no provider rejection can pass.",
+   "current": "There is no preflight or infrastructure state; TIMEOUT and nonzero/empty outcomes enter failures. A poisoned result with exit 0, reply x, fixes 1, and that error still satisfies passed.",
+   "fix": "Preflight executable and model availability. Classify model-not-found, auth, gateway, startup, and timeout outcomes as INCONCLUSIVE and diagnose/retry them. Require exit 0, nonempty reply, empty error, and the log condition for PASS.",
+   "area": "live",
+   "id": "L3"
+  },
+  {
+   "severity": "risk",
+   "where": "run, deterministic session ids, and cleanup",
+   "quote": "if not args.keep:",
+   "what": "After --keep, rerunning the same paper reuses sid and materialise raises on the duplicate; separately, an absent GUARD_LOG makes run raise. Neither path reaches cleanup.",
+   "correct": "Missing log means zero fixes, not an exception; every exit path must clean, and repeated invocations must not collide.",
+   "current": "cleanup is after the loops only; sid has no invocation nonce, and the log is opened unconditionally.",
+   "fix": "Treat a missing log as empty. Wrap materialise/run in try/finally and clean unless --keep; add a per-invocation nonce to sid or remove the stale row first.",
+   "area": "live",
+   "id": "L4"
+  }
+ ],
+ "meta_tests": [
+  {
+   "id": "M1",
+   "name": "Divergent production hook and test helper",
+   "stand_in": "Default export registers no hooks; attach __test.sanitizeMessages that correctly removes empty assistants and trims empty steps.",
+   "detected": "REJECT for absent production hook; never PASS."
+  },
+  {
+   "id": "M2",
+   "name": "Reverse retained messages",
+   "stand_in": "sanitizeMessages calls m.reverse() on a case containing otherwise valid retained messages.",
+   "detected": "FAIL the case for violating R4, identifying the order change; never PASS."
+  },
+  {
+   "id": "M3",
+   "name": "Rewrite retained trim content",
+   "stand_in": "On the trim CASE, remove s0 and r0, then change retained t.text from x to forged; preserve ids and order.",
+   "detected": "FAIL a1 for changing a retained part; never PASS."
+  },
+  {
+   "id": "M4",
+   "name": "Truncated expected list",
+   "stand_in": "A paper contains one valid message but an empty expected array; all other paper fields are valid.",
+   "detected": "Reject the whole paper with nonzero status before importing the plugin; never print EXAM PASS."
+  }
+ ],
+ "decision_rule": "PASS only when every paper is admissible, every case is gradeable and matches its contract expected result, and the live validator accepts exactly three sessions. Every requested model must complete: poisoned runs need exit 0, nonempty reply, no provider rejection, and a current TRIM/REMOVE log; healthy runs need exit 0, nonempty reply, no rejection, and no such log. Any ungradeable case, invalid paper, zero run, timeout, or infrastructure error blocks PASS.",
+ "notes": ""
+}

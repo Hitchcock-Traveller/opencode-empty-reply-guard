@@ -1,0 +1,31 @@
+[
+ {
+  "kind": "K6",
+  "header": "1 object",
+  "fields": {
+   "reason": "The added table is not exhaustive for the class used to justify the additions. For example, a `WebAssembly.Memory`, `WebAssembly.Table`, or `WebAssembly.Global` can have its prototype set to `Object.prototype`, is named by no listed predicate, and can still be changed through its prototype methods while its own keys and signature remain unchanged. Add brand checks and fixtures for these and audit other internal-slot host objects."
+  }
+ },
+ {
+  "kind": "K6",
+  "header": "2 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "3 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "4 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "5 object",
+  "fields": {
+   "reason": "This leaves invisible mutable state of the kind C7 (v5) is meant to exclude: a reachable accessor can capture a private-field method and mutate the instance without changing its own keys or S. A source-only rule is not enforceable as stated because `eval`, `Function`, or an imported class can produce such an instance without a private-field class in the paper's text. Require an enforceable rule covering those paths, with fixtures."
+  }
+ }
+]

@@ -1,0 +1,46 @@
+[
+ {
+  "kind": "SIGNOFF",
+  "header": "",
+  "fields": {
+   "text": "approve"
+  }
+ },
+ {
+  "kind": "VOTE_B6",
+  "header": "",
+  "fields": {
+   "text": "adopt"
+  }
+ },
+ {
+  "kind": "H11",
+  "header": "1 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "H11",
+  "header": "2 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "H11",
+  "header": "3 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "H11",
+  "header": "4 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "H11",
+  "header": "5 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "H11",
+  "header": "6 confirm",
+  "fields": {}
+ }
+]

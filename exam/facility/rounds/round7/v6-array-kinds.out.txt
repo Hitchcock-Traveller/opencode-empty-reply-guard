@@ -1,0 +1,106 @@
+node v24.18.0
+## A1 for each kind of array [p, q, r] and each mutation: strict code -> outcome, changed? | sloppy code -> outcome, changed?
+   (a fresh array of the kind for every cell; `changed` compares length, holes and the ids of the elements before and after)
+  [ordinary]
+    splice(0, 1)                               strict: returns, CHANGED to 2:q,r                            | sloppy: returns, CHANGED to 2:q,r
+    splice(1, 1)                               strict: returns, CHANGED to 2:p,r                            | sloppy: returns, CHANGED to 2:p,r
+    shift()                                    strict: returns, CHANGED to 2:q,r                            | sloppy: returns, CHANGED to 2:q,r
+    pop()                                      strict: returns, CHANGED to 2:p,q                            | sloppy: returns, CHANGED to 2:p,q
+    push(x)                                    strict: returns, CHANGED to 4:p,q,r,x                        | sloppy: returns, CHANGED to 4:p,q,r,x
+    unshift(x)                                 strict: returns, CHANGED to 4:x,p,q,r                        | sloppy: returns, CHANGED to 4:x,p,q,r
+    reverse()                                  strict: returns, CHANGED to 3:r,q,p                          | sloppy: returns, CHANGED to 3:r,q,p
+    overwrite and shorten (remove the first)   strict: returns, CHANGED to 2:q,r                            | sloppy: returns, CHANGED to 2:q,r
+    a.length = a.length - 1                    strict: returns, CHANGED to 2:p,q                            | sloppy: returns, CHANGED to 2:p,q
+    a[0] = x                                   strict: returns, CHANGED to 3:x,q,r                          | sloppy: returns, CHANGED to 3:x,q,r
+  [frozen]
+    splice(0, 1)                               strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    splice(1, 1)                               strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    shift()                                    strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    pop()                                      strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    push(x)                                    strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    unshift(x)                                 strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    reverse()                                  strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    overwrite and shorten (remove the first)   strict: throws TypeError, unchanged                          | sloppy: returns, unchanged
+    a.length = a.length - 1                    strict: throws TypeError, unchanged                          | sloppy: returns, unchanged
+    a[0] = x                                   strict: throws TypeError, unchanged                          | sloppy: returns, unchanged
+  [F13: index 2 not writable, not configurable]
+    splice(0, 1)                               strict: throws TypeError, CHANGED to 3:q,r,r                 | sloppy: throws TypeError, CHANGED to 3:q,r,r
+    splice(1, 1)                               strict: throws TypeError, CHANGED to 3:p,r,r                 | sloppy: throws TypeError, CHANGED to 3:p,r,r
+    shift()                                    strict: throws TypeError, CHANGED to 3:q,r,r                 | sloppy: throws TypeError, CHANGED to 3:q,r,r
+    pop()                                      strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    push(x)                                    strict: returns, CHANGED to 4:p,q,r,x                        | sloppy: returns, CHANGED to 4:p,q,r,x
+    unshift(x)                                 strict: throws TypeError, CHANGED to 4:p,q,r,r               | sloppy: throws TypeError, CHANGED to 4:p,q,r,r
+    reverse()                                  strict: throws TypeError, CHANGED to 3:r,q,r                 | sloppy: throws TypeError, CHANGED to 3:r,q,r
+    overwrite and shorten (remove the first)   strict: throws TypeError, CHANGED to 3:q,r,r                 | sloppy: returns, CHANGED to 3:q,r,r
+    a.length = a.length - 1                    strict: throws TypeError, unchanged                          | sloppy: returns, unchanged
+    a[0] = x                                   strict: returns, CHANGED to 3:x,q,r                          | sloppy: returns, CHANGED to 3:x,q,r
+  [I.6.2: index 1 not writable, configurable]
+    splice(0, 1)                               strict: throws TypeError, CHANGED to 3:q,q,r                 | sloppy: throws TypeError, CHANGED to 3:q,q,r
+    splice(1, 1)                               strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    shift()                                    strict: throws TypeError, CHANGED to 3:q,q,r                 | sloppy: throws TypeError, CHANGED to 3:q,q,r
+    pop()                                      strict: returns, CHANGED to 2:p,q                            | sloppy: returns, CHANGED to 2:p,q
+    push(x)                                    strict: returns, CHANGED to 4:p,q,r,x                        | sloppy: returns, CHANGED to 4:p,q,r,x
+    unshift(x)                                 strict: throws TypeError, CHANGED to 4:p,q,q,r               | sloppy: throws TypeError, CHANGED to 4:p,q,q,r
+    reverse()                                  strict: returns, CHANGED to 3:r,q,p                          | sloppy: returns, CHANGED to 3:r,q,p
+    overwrite and shorten (remove the first)   strict: throws TypeError, CHANGED to 3:q,q,r                 | sloppy: returns, CHANGED to 2:q,q
+    a.length = a.length - 1                    strict: returns, CHANGED to 2:p,q                            | sloppy: returns, CHANGED to 2:p,q
+    a[0] = x                                   strict: returns, CHANGED to 3:x,q,r                          | sloppy: returns, CHANGED to 3:x,q,r
+  [sealed]
+    splice(0, 1)                               strict: throws TypeError, CHANGED to 3:q,r,r                 | sloppy: throws TypeError, CHANGED to 3:q,r,r
+    splice(1, 1)                               strict: throws TypeError, CHANGED to 3:p,r,r                 | sloppy: throws TypeError, CHANGED to 3:p,r,r
+    shift()                                    strict: throws TypeError, CHANGED to 3:q,r,r                 | sloppy: throws TypeError, CHANGED to 3:q,r,r
+    pop()                                      strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    push(x)                                    strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    unshift(x)                                 strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    reverse()                                  strict: returns, CHANGED to 3:r,q,p                          | sloppy: returns, CHANGED to 3:r,q,p
+    overwrite and shorten (remove the first)   strict: throws TypeError, CHANGED to 3:q,r,r                 | sloppy: returns, CHANGED to 3:q,r,r
+    a.length = a.length - 1                    strict: throws TypeError, unchanged                          | sloppy: returns, unchanged
+    a[0] = x                                   strict: returns, CHANGED to 3:x,q,r                          | sloppy: returns, CHANGED to 3:x,q,r
+  [not extensible]
+    splice(0, 1)                               strict: returns, CHANGED to 2:q,r                            | sloppy: returns, CHANGED to 2:q,r
+    splice(1, 1)                               strict: returns, CHANGED to 2:p,r                            | sloppy: returns, CHANGED to 2:p,r
+    shift()                                    strict: returns, CHANGED to 2:q,r                            | sloppy: returns, CHANGED to 2:q,r
+    pop()                                      strict: returns, CHANGED to 2:p,q                            | sloppy: returns, CHANGED to 2:p,q
+    push(x)                                    strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    unshift(x)                                 strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    reverse()                                  strict: returns, CHANGED to 3:r,q,p                          | sloppy: returns, CHANGED to 3:r,q,p
+    overwrite and shorten (remove the first)   strict: returns, CHANGED to 2:q,r                            | sloppy: returns, CHANGED to 2:q,r
+    a.length = a.length - 1                    strict: returns, CHANGED to 2:p,q                            | sloppy: returns, CHANGED to 2:p,q
+    a[0] = x                                   strict: returns, CHANGED to 3:x,q,r                          | sloppy: returns, CHANGED to 3:x,q,r
+  [index 0 held by a getter]
+    splice(0, 1)                               strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    splice(1, 1)                               strict: returns, CHANGED to 2:p,r                            | sloppy: returns, CHANGED to 2:p,r
+    shift()                                    strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    pop()                                      strict: returns, CHANGED to 2:p,q                            | sloppy: returns, CHANGED to 2:p,q
+    push(x)                                    strict: returns, CHANGED to 4:p,q,r,x                        | sloppy: returns, CHANGED to 4:p,q,r,x
+    unshift(x)                                 strict: throws TypeError, CHANGED to 4:p,p,q,r               | sloppy: throws TypeError, CHANGED to 4:p,p,q,r
+    reverse()                                  strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    overwrite and shorten (remove the first)   strict: throws TypeError, unchanged                          | sloppy: returns, CHANGED to 2:p,r
+    a.length = a.length - 1                    strict: returns, CHANGED to 2:p,q                            | sloppy: returns, CHANGED to 2:p,q
+    a[0] = x                                   strict: throws TypeError, unchanged                          | sloppy: returns, unchanged
+  [frozen, index 0 held by a getter]
+    splice(0, 1)                               strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    splice(1, 1)                               strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    shift()                                    strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    pop()                                      strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    push(x)                                    strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    unshift(x)                                 strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    reverse()                                  strict: throws TypeError, unchanged                          | sloppy: throws TypeError, unchanged
+    overwrite and shorten (remove the first)   strict: throws TypeError, unchanged                          | sloppy: returns, unchanged
+    a.length = a.length - 1                    strict: throws TypeError, unchanged                          | sloppy: returns, unchanged
+    a[0] = x                                   strict: throws TypeError, unchanged                          | sloppy: returns, unchanged
+## A2 the same, counted: cells | returned and changed | threw and unchanged | threw and CHANGED (a failure that is not atomic) | returned and unchanged
+  ordinary                                   20 | 20 | 0 | 0 | 0
+  frozen                                     20 | 0 | 17 | 0 | 3
+  F13: index 2 not writable, not configurable 20 | 5 | 3 | 11 | 1
+  I.6.2: index 1 not writable, configurable  20 | 11 | 2 | 7 | 0
+  sealed                                     20 | 5 | 7 | 7 | 1
+  not extensible                             20 | 16 | 4 | 0 | 0
+  index 0 held by a getter                   20 | 9 | 8 | 2 | 1
+  frozen, index 0 held by a getter           20 | 0 | 17 | 0 | 3
+## A3 an array iterator, when the three aliases are left in place: is it named by a predicate of node:util types?
+  made: object; prototype is the realm's Object.prototype: true; own keys []; named by: NONE
+  hidden state of the iterator: advanced by the host's Array Iterator next: {"value":2,"done":false}
+## A4 an accessor property with neither a getter nor a setter (L.4)
+  descriptor: {"enumerable":true,"configurable":true,"hasGet":"undefined","hasSet":"undefined"}; reading o.x gives undefined (typeof undefined); "x" in o = true; Object.keys(o) = ["a","x"]
+  assigning o.x = 1 in strict code: throws TypeError; in sloppy code: returns; o.x reads undefined afterwards

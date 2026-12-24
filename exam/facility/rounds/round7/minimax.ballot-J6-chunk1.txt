@@ -1,0 +1,10 @@
+J6 1 confirm
+END
+J6 2 confirm
+END
+J6 3 confirm
+END
+J6 4 confirm
+END
+J6 5 confirm
+END

@@ -1,0 +1,22 @@
+[
+ {
+  "item": 1,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 2,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 3,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 4,
+  "decision": "object",
+  "reason": "The supported-value list admits symbols, but S erases symbol identity and collapses symbol keys to String(symbol), allowing changes to retained messages to pass."
+ }
+]

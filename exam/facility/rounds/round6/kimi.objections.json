@@ -1,0 +1,8 @@
+[
+ {
+  "clause": "J.5",
+  "reason": "Prototype inspection does not establish plainness. A Map keeps its mutable internal slots after its prototype becomes Object.prototype; the enumerated C7 checks therefore admit it, and S records no entry mutation. The validator and comparison can accept a paper and result that C7 expressly meant to exclude.",
+  "counterexample": "In an otherwise admissible module paper, d=new Map([[\"x\",1]]); Object.setPrototypeOf(d,Object.prototype); messages=[{info:{id:\"a\",role:\"assistant\"},parts:[{id:\"p\",type:\"custom\",state:d}]}]; expected=[{id:\"a\",action:\"keep\",sent_parts:[\"p\"]}]. Every listed check accepts d. A stand-in calls Map.prototype.set.call(messages[0].parts[0].state,\"x\",2). Map.prototype.get.call(d,\"x\") now returns 2, but own keys and S are unchanged and the result remains supported by the check, so the case PASSes instead of the paper being rejected or the change detected.",
+  "required_change": "Make support checks prototype-independent on papers and results. At minimum, add a primordial Map brand test, such as Map.prototype.has.call succeeding only for Map-slotted objects, and analogous brand checks for other excluded built-ins; getPrototypeOf alone must not establish plainness. Add this disguised-Map fixture to F16 and its before/after mutation pair to F18."
+ }
+]

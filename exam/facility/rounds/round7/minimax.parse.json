@@ -1,0 +1,40 @@
+{
+ "usable": false,
+ "errors": [
+  "SIGNOFF must occur once and be approve or object",
+  "K6 must contain items 1 through 18 exactly once",
+  "reference implementation needs exactly one filename line followed by one js fence"
+ ],
+ "signoff": null,
+ "vote_kind": "K6",
+ "votes": [
+  {
+   "item": 1,
+   "decision": "object",
+   "reason": "The added table is not exhaustive for the class used to justify the additions. For example, a `WebAssembly.Memory`, `WebAssembly.Table`, or `WebAssembly.Global` can have its prototype set to `Object.prototype`, is named by no listed predicate, and can still be changed through its prototype methods while its own keys and signature remain unchanged. Add brand checks and fixtures for these and audit other internal-slot host objects."
+  },
+  {
+   "item": 2,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 3,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 4,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 5,
+   "decision": "object",
+   "reason": "This leaves invisible mutable state of the kind C7 (v5) is meant to exclude: a reachable accessor can capture a private-field method and mutate the instance without changing its own keys or S. A source-only rule is not enforceable as stated because `eval`, `Function`, or an imported class can produce such an instance without a private-field class in the paper's text. Require an enforceable rule covering those paths, with fixtures."
+  }
+ ],
+ "objections": [],
+ "oracle_filename": null,
+ "oracle_source": null
+}

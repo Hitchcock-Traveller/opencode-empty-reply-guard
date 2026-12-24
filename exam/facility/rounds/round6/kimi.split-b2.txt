@@ -1,0 +1,64 @@
+rewrite.mjs
+```js
+export const nonAtomicFailures = [];
+
+function sanitizeErrorName(error) { try { return error != null && typeof error.name === "string" ? error.name : typeof error; } catch { return typeof error; } }
+function sanitizeThrown(error) { try { return JSON.stringify(["throws", sanitizeErrorName(error), error != null && typeof error.message === "string" ? error.message : ""]); } catch { return '["throws","object",""]'; } }
+
+function sanitizeSignature(value, path = [], seen = []) {
+  try {
+    if (value === null) return "null";
+    const type = typeof value;
+    if (type === "string") return "string:" + JSON.stringify(value);
+    if (type === "number") return "number:" + (Number.isNaN(value) ? "NaN" : Object.is(value, -0) ? "-0" : String(value));
+    if (type === "bigint" || type === "boolean") return type + ":" + String(value);
+    if (type !== "object") return type;
+    let at = path.indexOf(value);
+    if (at >= 0) return "cycle:" + at;
+    at = seen.indexOf(value);
+    if (at >= 0) return "shared:" + at;
+    seen.push(value); path.push(value);
+    const keys = Reflect.ownKeys(value).map(key => ({ key, tag: typeof key + ":" + String(key) })).sort((a, b) => a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0);
+    let signature = (Array.isArray(value) ? "array:" : "object:") + (seen.length - 1);
+    for (const { key, tag } of keys) {
+      let descriptor, kind = "unknown", read;
+      try {
+        descriptor = Object.getOwnPropertyDescriptor(value, key);
+        kind = !descriptor ? "unknown" : "value" in descriptor ? "data" : "accessor:" + (typeof descriptor.get === "function") + ":" + (typeof descriptor.set === "function");
+        try { read = sanitizeSignature(value[key], path, seen); } catch (error) { read = sanitizeThrown(error); }
+      } catch (error) { read = sanitizeThrown(error); }
+      signature += JSON.stringify([tag, descriptor?.enumerable, kind, read]) + ";";
+    }
+    path.pop(); return signature;
+  } catch (error) { return sanitizeThrown(error); }
+}
+
+function sanitizeMutation(array, kind, index, mutate) {
+  const before = sanitizeSignature(array);
+  try { mutate(); return true; }
+  catch (error) {
+    if (sanitizeSignature(array) !== before) {
+      try { nonAtomicFailures.push({ array: kind, index, name: sanitizeErrorName(error) }); } catch {}
+    }
+    return false;
+  }
+}
+
+export function sanitizeApplyDecision(messages, index, decision) {
+  try {
+    if (decision?.action === "remove") return sanitizeMutation(messages, "messages", index, () => {
+      const last = messages.length - 1;
+      for (let i = index; i < last; i++) messages[i] = messages[i + 1];
+      messages.length = last;
+    });
+    if (decision?.action === "trim") {
+      const parts = decision.parts, retained = decision.retainedParts;
+      sanitizeMutation(parts, "parts", index, () => {
+        for (let i = 0; i < retained.length; i++) parts[i] = retained[i];
+        parts.length = retained.length;
+      });
+    }
+  } catch {}
+  return false;
+}
+```

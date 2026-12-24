@@ -1,0 +1,43 @@
+SIGNOFF object
+K6 1 object
+reason: The 17-row table omits mutable WebAssembly internal-slot objects; a prototype-disguised WebAssembly.Global supplies a concrete counterexample.
+END
+K6 2 confirm
+END
+K6 3 confirm
+END
+K6 4 confirm
+END
+K6 5 confirm
+END
+K6 6 confirm
+END
+K6 7 confirm
+END
+K6 8 confirm
+END
+K6 9 confirm
+END
+K6 10 confirm
+END
+K6 11 confirm
+END
+K6 12 confirm
+END
+K6 13 confirm
+END
+K6 14 confirm
+END
+K6 15 confirm
+END
+K6 16 confirm
+END
+K6 17 confirm
+END
+K6 18 confirm
+END
+OBJECTION K.1
+reason: K.1 leaves the mutable-internal-slot disguise open for WebAssembly values. Changing the prototype defeats no listed check, and hidden state can change without changing own keys or signatures, so a plugin that modifies a retained part can PASS.
+counterexample: In an otherwise admissible module paper, create d = new WebAssembly.Global({value:"i32",mutable:true},1), set its prototype to Object.prototype, and use messages=[{info:{id:"a",role:"assistant"},parts:[{id:"p",type:"custom",state:d}]}], expected keep with sent_parts:["p"]. Validation accepts d. A stand-in invokes the original Global value setter with d and 2. The original getter then returns 2, while own keys and S remain unchanged, so the case PASSES.
+required_change: At minimum, add a WebAssembly.Global identity row using its value getter as a brand test, bound at load. Treat identified values as INVALID in papers and FAIL in results, add this fixture to F16, and audit the other WebAssembly internal-slot objects before closing the table.
+END

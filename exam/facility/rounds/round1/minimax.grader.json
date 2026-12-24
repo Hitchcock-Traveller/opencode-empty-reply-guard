@@ -1,0 +1,299 @@
+[
+ {
+  "kind": "ISSUE",
+  "header": "grader:G1",
+  "fields": {
+   "severity": "bug",
+   "where": "loadSanitize and gradeCase invocation",
+   "quote": "const sanitize = mod.default?.__test?.sanitizeMessages;",
+   "what": "The grader calls an optional test helper synchronously, not the hook opencode invokes. A no-op hook with a correct helper passes; a helper that mutates after await is graded too early.",
+   "correct": "Invoke and await the message-transform hook registered by the default export, exactly as opencode does; never treat __test as the production path.",
+   "current": "The no-op hook is ignored and the helper passes. If the helper is async, grading occurs before its continuation; later mutations are omitted.",
+   "fix": "Load the default export in an opencode 1.19.5-compatible harness, obtain its registered message-transform hook, invoke it on a fresh array, and await completion. A missing hook is failure. Never substitute __test.sanitizeMessages; use a helper only after independently proving it is the same code path.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     },
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": []
+     }
+    ],
+    "expected": [
+     {
+      "id": "u1",
+      "action": "keep",
+      "sent_parts": [
+       "p1"
+      ]
+     },
+     {
+      "id": "a1",
+      "action": "remove"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "grader:G2",
+  "fields": {
+   "severity": "bug",
+   "where": "gradeCase, per-message retained test",
+   "quote": "const retained = messages.includes(original);",
+   "what": "The grader never checks the final array as a sequence. Swapping retained messages, duplicating one, or appending a new empty assistant leaves every per-message comparison passing.",
+   "correct": "R4 fixes relative order; R3 forbids additions. The final array must contain exactly the retained messages, each once, in original order.",
+   "current": "For the CASE, a sanitizer that reverses the array is reported as keep for every message; the case passes.",
+   "fix": "After validation, build the required identity sequence from expected actions and compare it with the final array element by element and by length. Do not only test membership; reject duplicates, extras, omissions, and reorderings.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     },
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "s1",
+        "type": "step-start"
+       },
+       {
+        "id": "t1",
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     },
+     {
+      "info": {
+       "id": "u2",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p2",
+        "type": "text",
+        "text": "bye"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "u1",
+      "action": "keep",
+      "sent_parts": [
+       "p1"
+      ]
+     },
+     {
+      "id": "a1",
+      "action": "keep",
+      "sent_parts": [
+       "s1",
+       "t1"
+      ]
+     },
+     {
+      "id": "u2",
+      "action": "keep",
+      "sent_parts": [
+       "p2"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "grader:G3",
+  "fields": {
+   "severity": "bug",
+   "where": "gradeCase input cloning and unchanged comparisons",
+   "quote": "const messages = structuredClone(test.messages);",
+   "what": "structuredClone removes frozen/accessor states; stable is lossy and is skipped for trim. Frozen-only throws, retained-part rewrites, and undefined-field additions can all evade the verdict.",
+   "correct": "The grader must preserve malformed runtime objects and require exact retained state: R2 parts and all other fields unchanged, R3 whole kept messages unchanged, R4 no throw on frozen/accessor input.",
+   "current": "The CASE sanitizer removes s0/r0 and changes t.text; ids match, so PASS. Frozen inputs become mutable, throwing accessors cannot be encoded, and stable omits undefined.",
+   "fix": "Add a fixture format that constructs frozen objects and throwing accessors without JSON/structuredClone loss. Snapshot descriptors and values. For trim require all non-parts fields equal and final parts exactly the expected original subsequence; for keep require whole-message isDeepStrictEqual. Reject unnameable trim fixtures.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "s0",
+        "type": "step-start"
+       },
+       {
+        "id": "r0",
+        "type": "reasoning",
+        "text": ""
+       },
+       {
+        "id": "s1",
+        "type": "step-start"
+       },
+       {
+        "id": "t1",
+        "type": "text",
+        "text": "x"
+       },
+       {
+        "id": "f1",
+        "type": "step-finish",
+        "reason": "stop"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "trim",
+      "sent_parts": [
+       "s1",
+       "t1",
+       "f1"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "grader:G4",
+  "fields": {
+   "severity": "bug",
+   "where": "partIds and sent_parts comparison",
+   "quote": "It is required for `keep` and `trim` and must be omitted for `remove`.",
+   "what": "Null messages and non-array parts are reported with sent null. A required keep/[] is compared with null and fails; the selftest blesses omission for null.",
+   "correct": "sent_parts lists part ids. With no addressable parts, that list is empty; the malformed value must still pass only if it remains deeply unchanged.",
+   "current": "Both messages in the CASE are retained and unchanged, but the grader prints that each requires sending [] while the plugin sends null.",
+   "fix": "Normalize a retained null message, missing parts, or non-array parts to [] for sent_parts reporting, while retaining full-value equality. Update the selftest's null entry to require sent_parts: [] and reject omission.",
+   "case": {
+    "messages": [
+     null,
+     {
+      "info": {
+       "id": "m1",
+       "role": "assistant"
+      },
+      "parts": "broken"
+     }
+    ],
+    "expected": [
+     {
+      "id": null,
+      "action": "keep",
+      "sent_parts": []
+     },
+     {
+      "id": "m1",
+      "action": "keep",
+      "sent_parts": []
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "grader:G5",
+  "fields": {
+   "severity": "bug",
+   "where": "paper loop, ungradeable tally, and exit status",
+   "quote": "const results = (paper.cases ?? []).map",
+   "what": "Missing/empty cases and length-mismatched expected lists produce no failed cases. The command prints its PASS line and exits 0, so truncated or absent papers can certify the plugin.",
+   "correct": "The brief requires at least 30 aligned cases. Any invalid paper, including one ungradeable case, must be rejected as a whole with nonzero status and no plugin pass.",
+   "current": "The CASE is marked ungradeable; with no failures, exit code is 0 and the ALL GRADEABLE CASES PASS line is printed.",
+   "fix": "Parse and validate every paper before importing the plugin. Enforce schema, minimum count, unique ids, expected alignment, and required coverage. On any violation, record PAPER INVALID and exit nonzero. Never derive exit 0 from only the gradeable subset.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     }
+    ],
+    "expected": []
+   }
+  }
+ },
+ {
+  "kind": "META",
+  "header": "M1",
+  "fields": {
+   "name": "Divergent production hook and test helper",
+   "stand_in": "Default export registers no hooks; attach __test.sanitizeMessages that correctly removes empty assistants and trims empty steps.",
+   "detected": "REJECT for absent production hook; never PASS."
+  }
+ },
+ {
+  "kind": "META",
+  "header": "M2",
+  "fields": {
+   "name": "Reverse retained messages",
+   "stand_in": "sanitizeMessages calls m.reverse() on a case containing otherwise valid retained messages.",
+   "detected": "FAIL the case for violating R4, identifying the order change; never PASS."
+  }
+ },
+ {
+  "kind": "META",
+  "header": "M3",
+  "fields": {
+   "name": "Rewrite retained trim content",
+   "stand_in": "On the trim CASE, remove s0 and r0, then change retained t.text from x to forged; preserve ids and order.",
+   "detected": "FAIL a1 for changing a retained part; never PASS."
+  }
+ },
+ {
+  "kind": "META",
+  "header": "M4",
+  "fields": {
+   "name": "Truncated expected list",
+   "stand_in": "A paper contains one valid message but an empty expected array; all other paper fields are valid.",
+   "detected": "Reject the whole paper with nonzero status before importing the plugin; never print EXAM PASS."
+  }
+ }
+]

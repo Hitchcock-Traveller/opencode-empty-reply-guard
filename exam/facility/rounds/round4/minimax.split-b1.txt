@@ -1,0 +1,69 @@
+classify.mjs
+```js
+function classifyIsObject(value) {
+  return value !== null && typeof value === 'object';
+}
+function classifyIsBlank(value) {
+  return !/[^\u0009-\u000D\u0020\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/.test(value);
+}
+function classifyHasSignature(part) {
+  const metadata = part.metadata;
+  const anthropic = metadata == null ? undefined : metadata.anthropic;
+  if (anthropic != null && anthropic.signature != null) return true;
+  return part.signature != null;
+}
+function classifyContent(part, type) {
+  if (type === 'text') {
+    const text = part.text;
+    return typeof text === 'string' && !classifyIsBlank(text);
+  }
+  if (type === 'tool' || type === 'file') return true;
+  if (type === 'reasoning' || type === 'step-reasoning') {
+    const text = part.text;
+    if (typeof text === 'string' && !classifyIsBlank(text)) return true;
+    return classifyHasSignature(part);
+  }
+  return type !== 'step-start' && type !== 'step-finish' &&
+    type !== 'snapshot' && type !== 'patch';
+}
+function classifyMessage(message) {
+  try {
+    if (!classifyIsObject(message)) return null;
+    const info = message.info;
+    if (info.role !== 'assistant') return null;
+    if (info.summary === true || info.mode === 'compaction') return null;
+    const parts = message.parts;
+    if (!Array.isArray(parts)) return null;
+    const originalParts = [], steps = [], length = parts.length;
+    let currentStep;
+    for (let index = 0; index < length; index++) {
+      const part = parts[index];
+      if (!classifyIsObject(part)) return null;
+      const type = part.type;
+      if (typeof type !== 'string') return null;
+      const content = classifyContent(part, type);
+      originalParts.push(part);
+      if (type === 'step-start' || currentStep === undefined) {
+        currentStep = { parts: [part], content };
+        steps.push(currentStep);
+      } else {
+        currentStep.parts.push(part);
+        if (content) currentStep.content = true;
+      }
+    }
+    if (originalParts.length === 0) return { action: 'remove' };
+    const retainedParts = [];
+    let emptySteps = 0;
+    for (let index = 0; index < steps.length; index++) {
+      const step = steps[index];
+      if (!step.content) emptySteps++;
+      else for (const part of step.parts) retainedParts.push(part);
+    }
+    if (emptySteps === steps.length) return { action: 'remove' };
+    if (emptySteps === 0) return { action: 'keep' };
+    return { action: 'trim', parts, originalParts, retainedParts };
+  } catch {
+    return null;
+  }
+}
+```

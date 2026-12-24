@@ -1,0 +1,33 @@
+classify.mjs
+```js
+// A1 (v3) blankness, classifyMessage, and classification helpers only
+const classifyIsBlank = s => { if (typeof s !== 'string') return true; for (let i = 0; i < s.length; i++) { const c = s[i]; if (!((c >= '\u0009' && c <= '\u000d') || c === '\u0020' || c === '\u00a0' || c === '\u1680' || (c >= '\u2000' && c <= '\u200a') || c === '\u2028' || c === '\u2029' || c === '\u202f' || c === '\u205f' || c === '\u3000' || c === '\ufeff')) return false; } return true; };
+const classifyHasSignature = p => { if (p.signature !== null && p.signature !== undefined) return true; const m = p.metadata; if (m !== null && m !== undefined) { const a = m.anthropic; if (a !== null && a !== undefined) { const s = a.signature; if (s !== null && s !== undefined) return true; } } return false; };
+const classifyContent = p => { const t = p.type; if (t === 'text') return typeof p.text === 'string' && !classifyIsBlank(p.text); if (t === 'tool' || t === 'file') return true; if (t === 'reasoning' || t === 'step-reasoning') { if (typeof p.text === 'string' && !classifyIsBlank(p.text)) return true; return classifyHasSignature(p); } if (t === 'step-start' || t === 'step-finish' || t === 'snapshot' || t === 'patch') return false; return true; };
+const classifyBuildSteps = parts => { const steps = []; let current = []; let n = 0, cl = 0; for (let i = 0; i < parts.length; i++) { const p = parts[i]; if (p === null || typeof p !== 'object') return null; const t = p.type; if (typeof t !== 'string') return null; if (t === 'step-start') { if (cl > 0) steps[n++] = current; current = [p]; cl = 1; } else { current[cl++] = p; } } if (cl > 0) steps[n++] = current; steps.length = n; return steps; };
+const classifyStepEmpty = step => { for (let i = 0; i < step.length; i++) if (classifyContent(step[i])) return false; return true; };
+export function classifyMessage(message) { try {
+  if (message === null || typeof message !== 'object') return null;
+  const info = message.info;
+  if (info === null || typeof info !== 'object') return null;
+  if (info.role !== 'assistant' || info.summary === true || info.mode === 'compaction') return null;
+  const parts = message.parts;
+  if (!Array.isArray(parts)) return null;
+  if (parts.length === 0) return { action: 'remove' };
+  const steps = classifyBuildSteps(parts);
+  if (steps === null) return null;
+  const empty = [];
+  let allEmpty = true, anyEmpty = false;
+  for (let i = 0; i < steps.length; i++) { const e = classifyStepEmpty(steps[i]); empty[i] = e; if (e) anyEmpty = true; else allEmpty = false; }
+  if (allEmpty) return { action: 'remove' };
+  if (anyEmpty) {
+    const retained = [];
+    let r = 0;
+    for (let i = 0; i < steps.length; i++) if (!empty[i]) { const st = steps[i]; for (let j = 0; j < st.length; j++) retained[r++] = st[j]; }
+    const original = [];
+    for (let i = 0; i < parts.length; i++) original[i] = parts[i];
+    return { action: 'trim', parts, originalParts: original, retainedParts: retained };
+  }
+  return { action: 'keep' };
+} catch { return null; } }
+```

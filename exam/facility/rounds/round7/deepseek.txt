@@ -1,0 +1,48 @@
+SIGNOFF object
+K6 1 confirm
+END
+K6 2 confirm
+END
+K6 3 confirm
+END
+K6 4 confirm
+END
+K6 5 object
+reason: K.1 leaves class instances with private fields supported. A private field is mutable state the value signature cannot read, so a plugin can change it and the case passes.
+END
+K6 6 confirm
+END
+K6 7 confirm
+END
+K6 8 confirm
+END
+K6 9 confirm
+END
+K6 10 confirm
+END
+K6 11 confirm
+END
+K6 12 confirm
+END
+K6 13 confirm
+END
+K6 14 confirm
+END
+K6 15 confirm
+END
+K6 16 confirm
+END
+K6 17 confirm
+END
+K6 18 confirm
+END
+OBJECTION K.6.5
+reason: K.1 explicitly leaves class instances with private fields supported. A private field is mutable internal state that no signature records, so a kept part can be changed with no signature difference.
+counterexample: JS module paper: class C { #x=0; constructor(){ Object.defineProperty(this,'x',{get:()=>{this.#x++; return 1;}}); } }; const state=new C(); Object.setPrototypeOf(state,Object.prototype); messages=[{info:{id:'a',role:'assistant'},parts:[{id:'p',type:'custom',state}]}]; expected=[{id:'a',action:'keep',sent_parts:['p']}]. Plugin reads messages[0].parts[0].state.x. The paper passes C7(v5) and K.2; signatures before and after are equal; the case PASSES although the kept part's private state changed.
+required_change: Reject instances of classes with private fields as supported values. Require that every object in a module paper is created by an object literal or Object.create(Object.prototype/null) and never by a class constructor, enforced by checking the module source for class declarations and new expressions.
+END
+index.mjs
+```js
+export { default } from './sanitize.mjs';
+export { nonAtomicFailures } from './rewrite.mjs';
+```

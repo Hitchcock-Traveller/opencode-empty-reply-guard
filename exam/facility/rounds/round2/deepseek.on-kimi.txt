@@ -1,0 +1,115 @@
+Note: O6, O7, and O8 are not present in the provided packet; I record this as S6-S8 below.
+
+VOTE kimi:contract:C1
+decision: accept
+reason: Genuine conflict between Definitions and section 4.1. Proposed line is workable: if structure is inspectable, classify non-object or untyped parts as never content; only unhandleable structure stays unchanged.
+END
+
+VOTE kimi:contract:C2
+decision: accept
+reason: file is listed but omitted from both content and never-content lists, so a file-only step has no result. Adding file as content resolves the gap without inspecting fields.
+END
+
+VOTE kimi:contract:C3
+decision: accept
+reason: For null entry or non-array parts there is no ordered id list, so requiring sent_parts is impossible. The proposed waiver is the correct fix and avoids false mismatches.
+END
+
+VOTE kimi:contract:C4
+decision: accept
+reason: Frozen arrays make R1 removal impossible; R4 must override to leave the input unchanged. The proposed partial processing rules are consistent.
+END
+
+VOTE kimi:grader:G1
+decision: modify
+reason: Intent is correct, but the exit-zero wording is ambiguous. The final clause should say zero only for admissible nonempty papers with zero failed and zero ungradeable cases.
+revised: Exit code 0 only for an admissible, nonempty paper in which every case passes and no case is ungradeable. If any case is ungradeable or the case list is empty, reject the paper and exit with a distinct paper-rejection code. Print no overall pass wording when the paper is rejected.
+END
+
+VOTE kimi:grader:G2
+decision: modify
+reason: Requires missing sent_parts to invalidate even for malformed non-array keep, conflicting with C3. Exempt those, while keeping strict comparison for all normal keep/trim.
+revised: For keep or trim on a message with a regular parts array, missing sent_parts invalidates the paper. For null entries or non-array parts, sent_parts is optional as in C3. For every compared keep or trim, normalize actual.sent null to an empty list and compare ordered ids; never compare for remove. Deep equality still validates the malformed value itself.
+END
+
+VOTE kimi:grader:G3
+decision: accept
+reason: R4 requires retained messages keep order; a grader that never checks final order can pass reversing messages. The proposed order-preserving subsequence check fixes it.
+END
+
+VOTE kimi:grader:G4
+decision: accept
+reason: Trim checks only action and ids, so mutating retained text passes. Requiring deep equality of survivors and message fields catches the described stand-in.
+END
+
+VOTE kimi:grader:G5
+decision: accept
+reason: Expected entries must be validated before plugin grading; reversed expected ids are paper error not plugin failure. Proposed validation correctly rejects such papers.
+END
+
+VOTE kimi:validation:V1
+decision: accept
+reason: Malformed top-level messages must keep; validation must reject expected remove before grading. The proposed action check before continue fixes the examiner-induced failure.
+END
+
+VOTE kimi:validation:V2
+decision: accept
+reason: Live histories allow only role; extra keys like summary can create contract-exempt empty assistant history and must be rejected before execution.
+END
+
+VOTE kimi:validation:V3
+decision: accept
+reason: Contract whitespace is JavaScript trim, so U+FEFF is blank. Python strip differs; the proposed JS_WS strip matches the contract.
+END
+
+VOTE kimi:validation:V4
+decision: accept
+reason: Section 4.1 requires at least thirty cases; a one-case paper is incomplete and must be inadmissible. Proposed cardinality error is correct.
+END
+
+VOTE kimi:live:L1
+decision: accept
+reason: Empty live sessions or models must not pass. Calling validate_live and requiring exactly three sessions times model count fixes false success.
+END
+
+VOTE kimi:live:L2
+decision: accept
+reason: Compaction mode would make history exempt under R3, invalidating poisoned test. Rejecting compaction for live runs is necessary.
+END
+
+VOTE kimi:live:L3
+decision: accept
+reason: Facility failures must not fail the plugin. Preflight and no-plugin controls distinguish environment defects before a plugin verdict.
+END
+
+VOTE kimi:live:L4
+decision: accept
+reason: Cleanup must be scoped to invocation SIDs and exception-safe; otherwise concurrent exams can interfere. Proposed fix is correct.
+END
+
+ISSUE secretary:meta:S6
+severity: gap
+where: round 2 packet, referenced secretary observations
+what: O6 is not present in the circulated material, so there is no text to vote on or resolve.
+correct: A member cannot vote on an absent observation.
+current: The voting instruction treats O6 as present.
+fix: The secretary must supply O6 before sign-off; until then O6 is withdrawn from this round.
+END
+
+ISSUE secretary:meta:S7
+severity: gap
+where: round 2 packet, referenced secretary observations
+what: O7 is not present in the circulated material, so there is no text to vote on or resolve.
+correct: A member cannot vote on an absent observation.
+current: The voting instruction treats O7 as present.
+fix: The secretary must supply O7 before sign-off; until then O7 is withdrawn from this round.
+END
+
+ISSUE secretary:meta:S8
+severity: gap
+where: round 2 packet, referenced secretary observations
+what: O8 is not present in the circulated material, so there is no text to vote on or resolve.
+correct: A member cannot vote on an absent observation.
+current: The voting instruction treats O8 as present.
+fix: The secretary must supply O8 before sign-off; until then O8 is withdrawn from this round.
+END

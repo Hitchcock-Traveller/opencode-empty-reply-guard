@@ -1,0 +1,168 @@
+[
+ {
+  "kind": "ISSUE",
+  "header": "contract:C1",
+  "fields": {
+   "severity": "bug",
+   "where": "content-bearing reasoning signature",
+   "quote": "carries a signature (`metadata.anthropic.signature`, or a top-level `signature`, being neither `null` nor `undefined`)",
+   "what": "An empty-string signature is neither null nor undefined, so literal text makes the reasoning part content-bearing. Ordinary reading of 'carries a signature' excludes empty string, producing the opposite verdict.",
+   "correct": "Literal contract says empty string qualifies, so the step is non-empty and the message must be keep.",
+   "current": "A reader using the ordinary meaning of signature would mark remove. The contract text supports both outcomes.",
+   "fix": "State explicitly whether an empty-string signature counts. If it must not count, use `typeof sig === 'string' && sig.trim() !== ''`; if it counts, say any value except null or undefined.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "step-start"
+       },
+       {
+        "id": "p2",
+        "type": "reasoning",
+        "text": "",
+        "metadata": {
+         "anthropic": {
+          "signature": ""
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "keep",
+      "sent_parts": [
+       "p1",
+       "p2"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "contract:C2",
+  "fields": {
+   "severity": "bug",
+   "where": "R1 empty assistant message definition",
+   "quote": "an assistant message with no parts at all",
+   "what": "`parts: null` is not an array. R1's 'no parts at all' can be read to include null and remove the message; R4 and section 4.1 treat it as malformed and keep. The contract text does not choose.",
+   "correct": "A non-array `parts` is malformed and cannot be handled; R4 requires the message be left unchanged, so keep.",
+   "current": "A literal R1 reading removes it; a malformed-input reading keeps it. Both are defensible from the normative text.",
+   "fix": "Define empty assistant message as `Array.isArray(parts) && parts.length === 0`. Add an explicit rule that non-array `parts` is left unchanged.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": null
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "keep",
+      "sent_parts": []
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "contract:C3",
+  "fields": {
+   "severity": "bug",
+   "where": "empty-step classification for part objects missing type",
+   "quote": "parts with a missing or non-string `type`",
+   "what": "A sole part object with missing `type` is never content-bearing, so the implicit first step is empty and R1 removes the message. But missing type is malformed input and section 4.1 says keep.",
+   "correct": "A part object without a string `type` is malformed; the message is input the plugin cannot handle and must be left unchanged, so keep.",
+   "current": "Literal R1 removes it; section 4.1 expects keep. The contract text alone supports both outcomes.",
+   "fix": "Add a rule: if any part is an object with missing or non-string `type`, leave the whole message unchanged and do not treat that part as content-bearing or empty.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "p1"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "keep",
+      "sent_parts": [
+       "p1"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "contract:C4",
+  "fields": {
+   "severity": "gap",
+   "where": "R2 vs R4 for frozen objects",
+   "quote": "input it cannot handle is left unchanged",
+   "what": "A frozen assistant message with one empty and one non-empty step cannot be trimmed in place. R2 requires trim; R4 says leave unchanged when it cannot handle. No rule says which wins.",
+   "correct": "Frozen object is malformed; the needed mutation is impossible, so R4 must override R2 and the message is keep, with no throw.",
+   "current": "The contract can be read as either trim under R2 or keep under R4; examiner and grader can choose opposite outcomes.",
+   "fix": "Add precedence: R4 overrides R1/R2 when the required mutation is impossible because the array or message is frozen; leave the frozen object unchanged."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "contract:C5",
+  "fields": {
+   "severity": "gap",
+   "where": "R4 scope of input",
+   "quote": "input it cannot handle is left unchanged",
+   "what": "It is not stated whether `input` in R4 is the whole array or one message. Example: first item null, second an empty assistant message.",
+   "correct": "The null item is left unchanged, but the later empty assistant message is still processed and removed; R4 is per message.",
+   "current": "A whole-array reading leaves the empty assistant in place as keep; a per-item reading removes it. Contract text supports both.",
+   "fix": "Add: only the unhandleable message is left unchanged; process all other messages normally under R1-R3.",
+   "case": {
+    "messages": [
+     null,
+     {
+      "info": {
+       "id": "a2",
+       "role": "assistant"
+      },
+      "parts": []
+     }
+    ],
+    "expected": [
+     {
+      "id": null,
+      "action": "keep",
+      "sent_parts": []
+     },
+     {
+      "id": "a2",
+      "action": "remove"
+     }
+    ]
+   }
+  }
+ }
+]

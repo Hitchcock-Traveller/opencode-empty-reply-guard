@@ -1,0 +1,61 @@
+node v24.18.0
+## S1 the scanner on its cases: expected verdict | verdict | does the text parse as strict JavaScript | readings
+  as expected | clean | clean | parses: yes | readings visited 24, alive 1, dead 0 | plain
+  as expected | clean | clean | parses: yes | readings visited 21, alive 1, dead 0 | strings and comments hold the words
+  as expected | clean | clean | parses: yes | readings visited 22, alive 1, dead 0 | template text holds them; the expression of a substitution is code and is clean here
+  as expected | clean | clean | parses: yes | readings visited 23, alive 1, dead 0 | a regular expression literal holds them
+  as expected | clean | clean | parses: yes | readings visited 18, alive 1, dead 0 | regular expression with an escaped slash and a class with a slash
+  as expected | INVALID | INVALID: a private name (#) (line 1, column 1) | parses: no (SyntaxError) | readings visited -, alive -, dead - | a hashbang line at the start (a # outside the four kinds: not allowed)
+  as expected | clean | clean | parses: yes | readings visited 27, alive 1, dead 0 | line continuations in a string and in a template (LF and CRLF)
+  as expected | clean | clean | parses: yes | readings visited 40, alive 1, dead 0 | division after a closing parenthesis
+  as expected | clean | clean | parses: yes | readings visited 98, alive 1, dead 0 | a division chain on one line
+  as expected | clean | clean | parses: yes | readings visited 35, alive 1, dead 0 | a slash after a closing parenthesis that begins a regular expression
+  as expected | clean | clean | parses: yes | readings visited 23, alive 1, dead 0 | a slash after a closing brace of a function that begins a regular expression
+  as expected | clean | clean | parses: yes | readings visited 27, alive 1, dead 0 | increment and decrement, then a division
+  as expected | clean | clean | parses: yes | readings visited 68, alive 1, dead 0 | after return, typeof, case, await, yield: a regular expression
+  as expected | clean | clean | parses: yes | readings visited 22, alive 1, dead 0 | await as a name, then a division
+  as expected | clean | clean | parses: yes | readings visited 33, alive 1, dead 0 | async as a name, then a division
+  as expected | INVALID | INVALID: the keyword class (line 1, column 35) | parses: yes | readings visited -, alive -, dead - | the keyword hidden behind a slash after await, which is a name here
+  as expected | INVALID | INVALID: the keyword class (line 1, column 44) | parses: yes | readings visited -, alive -, dead - | the keyword hidden behind a slash after async, which is a name here
+  as expected | clean | clean | parses: yes | readings visited 28, alive 1, dead 0 | an identifier named of, then a division
+  as expected | clean | clean | parses: yes | readings visited 24, alive 1, dead 0 | a regular expression inside a substitution of a template
+  as expected | clean | clean | parses: yes | readings visited 9, alive 1, dead 0 | a string holding the HTML-like comment
+  as expected | clean | clean | parses: yes | readings visited 37, alive 1, dead 0 | names that contain the word
+  as expected | INVALID | INVALID: the keyword class (line 1, column 1) | parses: yes | readings visited -, alive -, dead - | a class declaration
+  as expected | INVALID | INVALID: the keyword class (line 1, column 11) | parses: yes | readings visited -, alive -, dead - | a class expression
+  as expected | INVALID | INVALID: a private name (#) (line 1, column 31) | parses: no (SyntaxError) | readings visited -, alive -, dead - | a private name
+  as expected | INVALID | INVALID: the keyword class (line 1, column 13) | parses: yes | readings visited -, alive -, dead - | the word as a property name (rejected on purpose)
+  as expected | INVALID | INVALID: the keyword class (line 1, column 17) | parses: yes | readings visited -, alive -, dead - | the word after a dot (rejected on purpose)
+  as expected | INVALID | INVALID: the keyword class (line 1, column 37) | parses: yes | readings visited -, alive -, dead - | the keyword after a division that could be read as a regular expression
+  as expected | INVALID | INVALID: the keyword class (line 1, column 21) | parses: yes | readings visited -, alive -, dead - | the keyword after a closing parenthesis that is followed by a slash
+  as expected | INVALID | INVALID: the keyword class (line 1, column 34) | parses: yes | readings visited -, alive -, dead - | the keyword hidden behind a quote inside an ambiguous regular expression
+  as expected | INVALID | INVALID: the keyword class (line 1, column 47) | parses: yes | readings visited -, alive -, dead - | the keyword behind an ambiguous regular expression that holds a double quote
+  as expected | INVALID | INVALID: the keyword class (line 1, column 42) | parses: yes | readings visited -, alive -, dead - | the keyword behind a regular expression after a closing brace
+  as expected | INVALID | INVALID: the HTML-like comment <!-- is not allowed (line 1, column 1) | parses: yes | readings visited -, alive -, dead - | the keyword on the line after an HTML-like comment that hides a quote
+  as expected | INVALID | INVALID: the HTML-like comment --> is not allowed (line 2, column 1) | parses: yes | readings visited -, alive -, dead - | the keyword after an HTML-like close comment at the start of a line
+  as expected | INVALID | INVALID: the keyword class (line 1, column 1) | parses: yes | readings visited -, alive -, dead - | a private name inside a class
+  as expected | INVALID | INVALID: a private name (#) (line 2, column 1) | parses: no (SyntaxError) | readings visited -, alive -, dead - | a hashbang not at the start
+  as expected | INVALID | INVALID: cannot be scanned: no reading of the source is complete (line 1, column 1) | parses: no (SyntaxError) | readings visited -, alive -, dead - | a comment that is not closed
+  as expected | INVALID | INVALID: cannot be scanned: no reading of the source is complete (line 1, column 1) | parses: no (SyntaxError) | readings visited -, alive -, dead - | a string that is not closed
+  as expected | INVALID | INVALID: cannot be scanned: no reading of the source is complete (line 1, column 1) | parses: no (SyntaxError) | readings visited -, alive -, dead - | a template that is not closed
+  as expected | INVALID | INVALID: the keyword class (line 1, column 1) | parses: yes | readings visited -, alive -, dead - | the word separated from its name by a no-break space (U+00A0)
+  as expected | INVALID | INVALID: cannot be scanned: no reading of the source is complete (line 1, column 1) | parses: no (SyntaxError) | readings visited -, alive -, dead - | a template whose substitution is not closed
+cases: 40, mismatches: 0
+## S2 the second reading, and the list of the words after which a slash is a regular expression only
+   source | does the text parse as strict JavaScript | both readings | division only | regular expression only | both readings, with await among the words after which a slash is a regular expression only
+  holds the keyword: (a) / b / class {} / 2 | yes | INVALID | INVALID | INVALID | INVALID
+  holds the keyword: (a) / 2; class C {} | yes | INVALID | INVALID | INVALID | INVALID
+  holds the keyword: if (a) /'/.test("s"); class C {} | yes | INVALID | INVALID | INVALID | INVALID
+  holds the keyword: if (a) /"/.test("s"); let s = "b"; class C {} | yes | INVALID | INVALID | INVALID | INVALID
+  holds the keyword: function () {}; /x/.test("x"); class C {} | yes | INVALID | INVALID | INVALID | INVALID
+  holds the keyword behind await | yes | INVALID | INVALID | clean | clean
+  holds the keyword behind async | yes | INVALID | INVALID | clean | INVALID
+  holds the keyword behind a quote, with a second literal that has a quote too | yes | INVALID | clean | INVALID | INVALID
+  no keyword: (1 + 2) / 3; 4 / (5 - 1) | yes | clean | clean | clean | clean
+  no keyword: if (a) /x/.test("x") | yes | clean | clean | clean | clean
+  no keyword: function () {}; /x/.test("x") | yes | clean | clean | clean | clean
+  no keyword: a++ / 2; a-- / 3 | yes | clean | clean | clean | clean
+  no keyword: of / 2 / 1 | yes | clean | clean | clean | clean
+  no keyword: await as a name, then a division | yes | clean | clean | INVALID | INVALID
+  no keyword: seven divisions on one line | yes | clean | clean | INVALID | clean
+  sources of S1 that are INVALID under all three scanners: 20 of 40; sources of S1 that are clean under the probe and INVALID when every ambiguous slash is read as a regular expression literal: 2

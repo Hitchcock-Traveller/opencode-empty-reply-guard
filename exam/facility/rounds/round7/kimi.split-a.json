@@ -1,0 +1,110 @@
+[
+ {
+  "kind": "SIGNOFF",
+  "header": "",
+  "fields": {
+   "text": "object"
+  }
+ },
+ {
+  "kind": "K6",
+  "header": "1 object",
+  "fields": {
+   "reason": "The 17-row table omits mutable WebAssembly internal-slot objects; a prototype-disguised WebAssembly.Global supplies a concrete counterexample."
+  }
+ },
+ {
+  "kind": "K6",
+  "header": "2 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "3 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "4 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "5 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "6 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "7 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "8 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "9 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "10 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "11 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "12 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "13 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "14 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "15 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "16 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "17 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "18 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "OBJECTION",
+  "header": "K.1",
+  "fields": {
+   "reason": "K.1 leaves the mutable-internal-slot disguise open for WebAssembly values. Changing the prototype defeats no listed check, and hidden state can change without changing own keys or signatures, so a plugin that modifies a retained part can PASS.",
+   "counterexample": "In an otherwise admissible module paper, create d = new WebAssembly.Global({value:\"i32\",mutable:true},1), set its prototype to Object.prototype, and use messages=[{info:{id:\"a\",role:\"assistant\"},parts:[{id:\"p\",type:\"custom\",state:d}]}], expected keep with sent_parts:[\"p\"]. Validation accepts d. A stand-in invokes the original Global value setter with d and 2. The original getter then returns 2, while own keys and S remain unchanged, so the case PASSES.",
+   "required_change": "At minimum, add a WebAssembly.Global identity row using its value getter as a brand test, bound at load. Treat identified values as INVALID in papers and FAIL in results, add this fixture to F16, and audit the other WebAssembly internal-slot objects before closing the table."
+  }
+ }
+]

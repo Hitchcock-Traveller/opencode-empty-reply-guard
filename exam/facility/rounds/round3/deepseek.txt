@@ -1,0 +1,8 @@
+SIGNOFF object
+VOTE_A3 keep
+NOTE Voting keep: malformed parts make a message unclassifiable under the brief. I object only to C4’s handling of non-array `parts` with `action:"trim"`.
+OBJECTION C4
+reason: C4 always replaces `parts` for a `trim` entry with selected part objects. B4 permits `trim` when `parts` is not an array and requires the value unchanged. C4 would then compare against a changed value and fail the plugin’s correct unchanged output.
+counterexample: messages:[{"info":{"id":"a1","role":"assistant"},"parts":"not-an-array"}], expected:[{"id":"a1","action":"trim"}]. B4 says valid; plugin A3 leaves the message unchanged; C4 builds a canonical with replaced parts, so the grader reports FAIL.
+required_change: In C4, when `parts` is not an array, treat `keep` and `trim` as the snapshot unchanged; or in B4 require `action:"keep"` for non-array parts.
+END

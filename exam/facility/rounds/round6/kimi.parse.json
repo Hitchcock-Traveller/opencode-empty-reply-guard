@@ -1,0 +1,142 @@
+{
+ "usable": true,
+ "errors": [],
+ "signoff": "object",
+ "vote_kind": "J6",
+ "votes": [
+  {
+   "item": 1,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 2,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 3,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 4,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 5,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 6,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 7,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 8,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 9,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 10,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 11,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 12,
+   "decision": "object",
+   "reason": "The audit omits a Map whose prototype was changed to Object.prototype. The specified checks admit it, yet mutating its entries leaves S unchanged; this pair is neither distinguished nor rejected. See the J.5 objection."
+  },
+  {
+   "item": 13,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 14,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 15,
+   "decision": "confirm",
+   "reason": ""
+  }
+ ],
+ "objections": [
+  {
+   "clause": "J.5",
+   "reason": "Prototype inspection does not establish plainness. A Map keeps its mutable internal slots after its prototype becomes Object.prototype; the enumerated C7 checks therefore admit it, and S records no entry mutation. The validator and comparison can accept a paper and result that C7 expressly meant to exclude.",
+   "counterexample": "In an otherwise admissible module paper, d=new Map([[\"x\",1]]); Object.setPrototypeOf(d,Object.prototype); messages=[{info:{id:\"a\",role:\"assistant\"},parts:[{id:\"p\",type:\"custom\",state:d}]}]; expected=[{id:\"a\",action:\"keep\",sent_parts:[\"p\"]}]. Every listed check accepts d. A stand-in calls Map.prototype.set.call(messages[0].parts[0].state,\"x\",2). Map.prototype.get.call(d,\"x\") now returns 2, but own keys and S are unchanged and the result remains supported by the check, so the case PASSes instead of the paper being rejected or the change detected.",
+   "required_change": "Make support checks prototype-independent on papers and results. At minimum, add a primordial Map brand test, such as Map.prototype.has.call succeeding only for Map-slotted objects, and analogous brand checks for other excluded built-ins; getPrototypeOf alone must not establish plainness. Add this disguised-Map fixture to F16 and its before/after mutation pair to F18."
+  }
+ ],
+ "oracle_filename": "index.mjs",
+ "oracle_source": "export { default } from './sanitize.mjs';\nexport { nonAtomicFailures } from './rewrite.mjs';\n",
+ "assembly": {
+  "usable": true,
+  "errors": [],
+  "checks": [
+   {
+    "command": [
+     "node",
+     "--check",
+     "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-p8d45rd5\\classify.mjs"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   },
+   {
+    "command": [
+     "node",
+     "--check",
+     "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-p8d45rd5\\rewrite.mjs"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   },
+   {
+    "command": [
+     "node",
+     "--check",
+     "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-p8d45rd5\\sanitize.mjs"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   },
+   {
+    "command": [
+     "node",
+     "--input-type=module",
+     "-e",
+     "import { pathToFileURL } from 'node:url';const oracle = await import(pathToFileURL(process.argv[1]).href);const result = {defaultType: typeof oracle.default, nonAtomicFailuresIsArray: Array.isArray(oracle.nonAtomicFailures)};console.log(JSON.stringify(result));if (result.defaultType !== 'function' || !result.nonAtomicFailuresIsArray) process.exit(1);",
+     "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-p8d45rd5\\index.mjs"
+    ],
+    "returncode": 0,
+    "stdout": "{\"defaultType\":\"function\",\"nonAtomicFailuresIsArray\":true}\n",
+    "stderr": ""
+   }
+  ],
+  "path": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi"
+ }
+}

@@ -1,0 +1,6 @@
+node v24.18.0
+## H1 a paper whose microtask chain ends (five rounds)
+  control, no timeout option => child exited with code 0; it printed: returned after 0 ms; paper = {"cases":[]}
+## H2 a paper whose microtask chain never ends: (async () => { while (true) { await 0; } })()
+  no timeout option => NOT RETURNED within 3000 ms; the child was killed (the evaluation call was still running)
+  with { timeout: 500 } => child exited with code 0; it printed: threw after 509 ms: Error: Script execution timed out after 500ms

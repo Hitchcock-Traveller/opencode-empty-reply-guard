@@ -1,0 +1,82 @@
+node v24.18.0
+## P1 the three papers of MiniMax's K.6 item 5 probe (rounds/round7/minimax-probe-k6-5-paper-*.mjs), as papers of C7 (v6)
+   (their export declarations are replaced by plain declarations and the assignment of paper is appended)
+  [eval path] minimax-probe-k6-5-paper-eval.mjs
+      INVALID: the evaluation threw ReferenceError: eval is not defined
+  [function path] minimax-probe-k6-5-paper-function.mjs
+      INVALID: the evaluation threw ReferenceError: Function is not defined
+  [import path] minimax-probe-k6-5-paper-import.mjs
+      INVALID: the evaluation threw SyntaxError: Cannot use import statement outside a module
+## P2 the counterexamples of rounds 6 and 7 and the fixture kinds of F16, each as a one-case paper
+  DeepSeek K.6.5: an instance of a class with a private field, written in the paper
+      INVALID by the source scanner (the keyword class, line 1, column 20)
+  Kimi K.1: a WebAssembly.Global
+      INVALID: the evaluation threw ReferenceError: WebAssembly is not defined
+  Kimi round 6 (K.1 example 1): a Map
+      INVALID: the evaluation threw ReferenceError: Map is not defined
+  a Proxy
+      INVALID: the evaluation threw ReferenceError: Proxy is not defined
+  a function
+      INVALID: a value is not supported -> cases[0].messages["0"]["parts"]["0"]["state"]: a function
+  a Date
+      INVALID: the evaluation threw ReferenceError: Date is not defined
+  a Uint8Array
+      INVALID: the evaluation threw ReferenceError: Uint8Array is not defined
+  a WeakRef
+      INVALID: the evaluation threw ReferenceError: WeakRef is not defined
+  a symbol
+      INVALID: the evaluation threw ReferenceError: Symbol is not defined
+  a boxed Number: Object(1)
+      INVALID: a value is not supported -> cases[0].messages["0"]["parts"]["0"]["state"]: the prototype is neither the realm's Object.prototype nor null; cases[0].messages["0"]["parts"]["0"]["state"]: named by isNumberObject, isBoxedPrimitive
+  an arguments object
+      INVALID: a value is not supported -> cases[0].messages["0"]["parts"]["0"]["state"]: named by isArgumentsObject; cases[0].messages["0"]["parts"]["0"]["state"]: a symbol key
+  a generator object
+      INVALID: a value is not supported -> cases[0].messages["0"]["parts"]["0"]["state"]: the prototype is neither the realm's Object.prototype nor null; cases[0].messages["0"]["parts"]["0"]["state"]: named by isGeneratorObject
+  an async generator object
+      INVALID: a value is not supported -> cases[0].messages["0"]["parts"]["0"]["state"]: the prototype is neither the realm's Object.prototype nor null; cases[0].messages["0"]["parts"]["0"]["state"]: named by isGeneratorObject
+  a promise
+      INVALID: a value is not supported -> cases[0].messages["0"]["parts"]["0"]["state"]: the prototype is neither the realm's Object.prototype nor null; cases[0].messages["0"]["parts"]["0"]["state"]: named by isPromise
+  an Error instance that a getter of the paper caught
+      INVALID: a value is not supported -> cases[0].messages["0"]["parts"]["0"]["state"]: the prototype is neither the realm's Object.prototype nor null; cases[0].messages["0"]["parts"]["0"]["state"]: named by isNativeError
+  F9: a frozen array (valid)
+      valid (1 case)
+  an object whose prototype is null (valid)
+      valid (1 case)
+  an ordinary object (valid)
+      valid (1 case)
+  a getter that returns a number (valid)
+      valid (1 case)
+  F7: a getter that throws an object with a name and a message (valid)
+      valid (1 case)
+  a getter that throws with the TypeError constructor of the realm
+      valid (1 case)
+  a paper that assigns nothing to paper
+      INVALID: paper is not readable (undefined)
+  a paper that is not strict-safe: an assignment to an undeclared name
+      INVALID: the evaluation threw ReferenceError: notDeclared is not defined
+## P3 a paper with the cases of F7, F9 and F19, evaluated and read; then a plugin of the host at work on it
+  reading of the values: nothing unsupported
+  the prototypes are the ones kept at the initialisation: message true, parts true, and not the host's: true
+  the getter that throws, read from the host: TypeError: boom
+  the cycle: parts[2].state.up === parts[2].state = true
+  Object.isFrozen(parts[0].state) = true; Object.getPrototypeOf(parts[3].state) = null
+  after a plugin of the host ran on the second case: output.messages.length = 0; Array.isArray(output.messages) = true
+## P4 inherited state, both directions (the self-check of L.3)
+  before: message.inherited = undefined
+  the plugin sets Object.prototype.inherited = 2 in the host; the host sees ({}).inherited = 2; the paper's message.inherited = undefined
+  the plugin assigns to the prototype the message inherits from: throws TypeError: Cannot add property inherited, object is not extensible; message.inherited = undefined
+  the plugin defines a property on that prototype: throws TypeError: Cannot define property inherited, object is not extensible; message.inherited = undefined
+  direction 1, the paper: the paper is INVALID: the evaluation threw TypeError: Cannot add property inherited, object is not extensible (strict code, the realm's prototype is frozen)
+  direction 1, a paper that goes through this to reach the realm's global object: valid (0 cases) (this is undefined inside the function the paper is evaluated in)
+## P5 an accessor that throws with a constructor the realm does not have: what the two reads of K.2 would record
+  a getter with `throw { name: "TypeError", message: "boom" }` => read 1: TypeError: boom; read 2: TypeError: boom
+  a getter with `throw new TypeError("boom")` => read 1: ReferenceError: TypeError is not defined; read 2: ReferenceError: TypeError is not defined
+  a getter with `throw new Error("boom")` => read 1: ReferenceError: Error is not defined; read 2: ReferenceError: Error is not defined
+## P6 a plugin that builds a result object in the host: what it inherits
+  with Object.prototype.inherited = 2 in the host: a message made by the plugin (host realm) reads .inherited = 2; a message of the paper (the realm of the paper) reads .inherited = undefined
+  own keys of the host's Object.prototype with and without the property: ["constructor","__defineGetter__","__defineSetter__","hasOwnProperty","__lookupGetter__","__lookupSetter__","isPrototypeOf","propertyIsEnumerable","toString","valueOf","__proto__","toLocaleString","inherited"] (13) vs 12 before the plugin wrote it
+  a plugin written as sloppy code assigns to the prototype a paper's message inherits from: returns undefined (the write is ignored, nothing is thrown)
+## P7 a JSON paper parsed by the JSON.parse of the realm (the text is embedded in the script; nothing of the host is passed in)
+  the object's prototype is the realm's Object.prototype: true; cases is an array whose prototype is the realm's Array.prototype: true; host Array.isArray(parsed.cases): true; host JSON.stringify(parsed) equals the text: true; the own names of the context object on the host side: ["paper"]
+## P8 the paper printed in L.1, The format of a JavaScript paper, as it stands there
+  valid (1 case); Object.isFrozen(parts[0].state) = true; reading state.x of the second part: throws TypeError: boom; JSON.stringify(messages) from the host: throws TypeError: boom (the getter is read by the serialisation)

@@ -1,0 +1,92 @@
+[
+ {
+  "item": 1,
+  "decision": "object",
+  "reason": "The 17-row table omits mutable WebAssembly internal-slot objects; a prototype-disguised WebAssembly.Global supplies a concrete counterexample."
+ },
+ {
+  "item": 2,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 3,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 4,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 5,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 6,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 7,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 8,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 9,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 10,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 11,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 12,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 13,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 14,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 15,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 16,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 17,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 18,
+  "decision": "confirm",
+  "reason": ""
+ }
+]

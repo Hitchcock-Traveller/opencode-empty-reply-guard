@@ -1,0 +1,5 @@
+sanitize.mjs
+```js
+function sanitizeRestore(array, descriptors) {
+  try {
+    for (const key of Reflect.ownKeys

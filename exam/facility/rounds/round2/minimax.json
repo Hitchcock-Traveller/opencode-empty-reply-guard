@@ -1,0 +1,365 @@
+[
+ {
+  "kind": "VOTE",
+  "header": "deepseek:contract:C1",
+  "fields": {
+   "decision": "reject",
+   "reason": "For signature:'', the parenthetical is satisfied and expected is keep; no attached component is shown to choose remove. The claimed ambiguity has no reproducible wrong verdict."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:contract:C2",
+  "fields": {
+   "decision": "accept",
+   "reason": "parts:null is malformed and cannot be iterated as a parts list; R4 supplies the conservative unchanged result. Defining emptiness through Array.isArray removes the R1 ambiguity."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:contract:C3",
+  "fields": {
+   "decision": "modify",
+   "reason": "The conflict is real, but section 3 expressly classifies missing and non-string types as never content-bearing. Since section 3 is normative, the blank implicit step is removed.",
+   "revised": "Section 3 controls. Non-object parts and objects with missing or non-string type are never content-bearing and participate in step classification. Apply R1 and R2 normally. For the filed case, expected is remove. Narrow section 4.1's malformed-keep sentence to messages whose shape cannot be classified."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:contract:C4",
+  "fields": {
+   "decision": "modify",
+   "reason": "A frozen nested object can be replaced inside a mutable messages array, so the stated impossibility is false. Precedence must cover only mutations that cannot be effected in place.",
+   "revised": "If the required result cannot be effected by mutating the supplied messages array or nested parts without throwing, R4 retains the affected message and processing continues. Replacing an element in a mutable outer array is allowed; identity is not contractual. A frozen outer array prevents removal but not otherwise possible nested trimming."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:contract:C5",
+  "fields": {
+   "decision": "modify",
+   "reason": "The null-entry case is valid, but a shared frozen container makes the per-message rule incomplete. Define the unchanged unit per item and continue every operation that remains possible.",
+   "revised": "R4's unchanged unit is one item. Retain an unclassifiable entry and process every other entry under R1 through R3. If a shared container makes one required operation impossible, retain only the affected message and continue with operations that remain possible."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:grader:G1",
+  "fields": {
+   "decision": "modify",
+   "reason": "The defect is valid, but whole-message equality against the original is impossible for every real trim. Compare against a canonical message containing exactly the expected retained original parts.",
+   "revised": "const canonical = structuredClone(original); canonical.parts = expected.sent_parts.map(id => original.parts.find(part => part.id === id)); if (canonical.parts.some(part => part === undefined) || stable(actualMessage) !== stable(canonical)) report a retained-part or message mutation."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:grader:G2",
+  "fields": {
+   "decision": "modify",
+   "reason": "The swap is a valid counterexample, but indexOf(original) adds an uncontracted identity requirement. Compare the complete post-array to its canonical expected sequence.",
+   "revised": "Build canonical in input order: omit remove entries, clone keep entries, and clone trim entries with exactly their expected original parts. Require stable(messages) === stable(canonical). Do not use indexOf or object identity for presence, action, or order."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:grader:G3",
+  "fields": {
+   "decision": "accept",
+   "reason": "A kept null entry has no reportable parts, so [] is the consistent sent_parts value. Returning null makes a contract-valid malformed case fail."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:grader:G4",
+  "fields": {
+   "decision": "accept",
+   "reason": "An all-ungradeable paper produces no evidence and must not yield success. Any ungradeable case makes the paper inadmissible, so the grader should return a distinct nonzero status."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:grader:G5",
+  "fields": {
+   "decision": "accept",
+   "reason": "[] is a valid messages array, and running it checks the no-throw rule. The ordinary loop and canonical comparison handle zero entries without an ungradeable guard."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:validation:V1",
+  "fields": {
+   "decision": "accept",
+   "reason": "The brief requires at least 30 unit cases. One case plus live sessions is not an admissible paper and must be rejected before grading."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:validation:V2",
+  "fields": {
+   "decision": "accept",
+   "reason": "JSON permits null in live_sessions. Validation must return an error rather than aborting, otherwise one malformed entry prevents review of the remaining paper."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:validation:V3",
+  "fields": {
+   "decision": "reject",
+   "reason": "The brief's poison-leading-aborted-step contains step-start, blank reasoning, then another step-start without step-finish. The proposed rule rejects the brief's own valid poisoned example."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:validation:V4",
+  "fields": {
+   "decision": "modify",
+   "reason": "The mismatch is real, but JS-equivalent is too vague. Enumerate ECMAScript WhiteSpace and LineTerminator code points; Python strip also differs on other controls.",
+   "revised": "JS_TRIM_CHARS = ''.join(chr(c) for c in (0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680, *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF)) def js_nonblank(value): return bool(value.strip(JS_TRIM_CHARS)) Use js_nonblank in every text and reasoning-text branch after confirming value is a string."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:live:L1",
+  "fields": {
+   "decision": "accept",
+   "reason": "With [] no session runs, yet success is indistinguishable from three successful sessions. The validator must gate materialisation, and zero executed runs must fail."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:live:L2",
+  "fields": {
+   "decision": "accept",
+   "reason": "The deterministic primary key makes --keep followed by a normal rerun fail before any model call. A per-run nonce preserves rerunnability while keeping old sessions inspectable."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:live:L3",
+  "fields": {
+   "decision": "accept",
+   "reason": "An empty model list executes no live exam, so exit zero is a false pass. Reject the invocation before materialisation."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "S6",
+  "fields": {
+   "severity": "gap",
+   "where": "Round-2 record, secretary observation O6",
+   "what": "No O6 text is present, so its claim and counterexample cannot be reproduced or voted on.",
+   "counterexample": "supplied record: exam_brief and deepseek issues C1 through L3 only",
+   "expected": "verbatim O6 with location, input, expected result, current result, and proposed resolution",
+   "current": "O6 is absent",
+   "proposed_fix": "The secretary shall append verbatim O6 and reproduce it mechanically. No clause based on O6 is adopted meanwhile."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "S7",
+  "fields": {
+   "severity": "gap",
+   "where": "Round-2 record, secretary observation O7",
+   "what": "No O7 text is present, so its claim and counterexample cannot be reproduced or voted on.",
+   "counterexample": "supplied record: exam_brief and deepseek issues C1 through L3 only",
+   "expected": "verbatim O7 with location, input, expected result, current result, and proposed resolution",
+   "current": "O7 is absent",
+   "proposed_fix": "The secretary shall append verbatim O7 and reproduce it mechanically. No clause based on O7 is adopted meanwhile."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "S8",
+  "fields": {
+   "severity": "gap",
+   "where": "Round-2 record, secretary observation O8",
+   "what": "No O8 text is present, so its claim and counterexample cannot be reproduced or voted on.",
+   "counterexample": "supplied record: exam_brief and deepseek issues C1 through L3 only",
+   "expected": "verbatim O8 with location, input, expected result, current result, and proposed resolution",
+   "current": "O8 is absent",
+   "proposed_fix": "The secretary shall append verbatim O8 and reproduce it mechanically. No clause based on O8 is adopted meanwhile."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "board:grader:G6",
+  "fields": {
+   "severity": "bug",
+   "where": "gradeCase, retained-message lookup",
+   "what": "The grader equates replacement with removal, although keep is defined by deep equality and in-place replacement is permitted.",
+   "counterexample": "",
+   "messages": "[{ info: {id:'u1', role:'user'}, parts:[{id:'p1', type:'text', text:'hi'}] }]",
+   "plugin": "messages[0] = structuredClone(messages[0])",
+   "expected": "[{id:'u1', action:'keep', sent_parts:['p1']}]",
+   "current": "indexOf(original) is -1, so gradeCase reports remove",
+   "proposed_fix": "Grade the complete post-array against a canonical expected array; never use object identity to classify presence, order, or trim."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "board:grader:G7",
+  "fields": {
+   "severity": "gap",
+   "where": "JSON paper format and fixture loader",
+   "what": "Required frozen and throwing-accessor cases cannot be represented in JSON, leaving R4's no-throw behavior outside the exam.",
+   "counterexample": "runtime fixture: messages = Object.freeze([{info:{id:'a1', role:'assistant'}, parts:[]}])",
+   "expected": "no throw and unchanged",
+   "current": "no admissible JSON paper can encode Object.freeze or a throwing getter",
+   "proposed_fix": "Add validated declarative JSON operations for freezing objects and installing throwing getters, with selftests; otherwise remove these cases from required coverage."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "board:validation:V5",
+  "fields": {
+   "severity": "gap",
+   "where": "paper schema, sent_parts for malformed parts",
+   "what": "The brief requires non-object parts and unique ids for every part; a retained malformed part has no permitted sent_parts token.",
+   "counterexample": "",
+   "messages": "[{info:{id:'u1', role:'user'}, parts:[null, {id:'p1', type:'text', text:'hi'}]}]",
+   "expected": "keep, with null and p1 both retained",
+   "current": "no legal sent_parts encoding exists; null is authorized only for a missing message id",
+   "proposed_fix": "For a part without a usable id, use the token {missing_at:original_index}. Validate and match that token positionally in both paper validation and grading."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:contract:C1",
+  "fields": {
+   "decision": "accept",
+   "reason": "The conflict is real. Section 3 explicitly classifies those parts, so its example is removable; malformed keep must be narrowed to messages whose structure cannot be inspected."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:contract:C2",
+  "fields": {
+   "decision": "accept",
+   "reason": "file is listed but unclassified, so a file-only step has no contract-derived outcome. Treating every file part as content is the conservative resolution."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:contract:C3",
+  "fields": {
+   "decision": "accept",
+   "reason": "The schema cannot define a full id list for null or non-array parts. Deep equality with nonnormative sent_parts there avoids encoding-dependent false failures."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:contract:C4",
+  "fields": {
+   "decision": "modify",
+   "reason": "The conflict is valid, but a frozen outer array does not make nested trims impossible. The fallback should apply per required mutation, not to the whole input.",
+   "revised": "R4 overrides R1/R2 only when the required mutation cannot be performed, and the plugin must not throw. A frozen outer messages array prevents removals but does not prevent trims through mutable nested parts or a writable message. A trim is impossible only when neither its parts array can be mutated nor message.parts can be replaced; leave that message unchanged. A frozen message remains removable from a mutable outer array. Process every other message normally; impossible remove or trim is graded keep."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:grader:G1",
+  "fields": {
+   "decision": "accept",
+   "reason": "An invalid or empty paper cannot support a pass. Ungradeable cases must invalidate the paper and produce a distinct nonzero status before any aggregate plugin verdict."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:grader:G2",
+  "fields": {
+   "decision": "modify",
+   "reason": "The false failure is real, but its fix conflicts with C3 and rejects valid no-array encodings. Deep equality protects those values; ordinary array keep and trim still need id comparison.",
+   "revised": "For keep whose input is null or has no parts array, accept sent_parts omitted, null, or []; do not compare it, but require the whole value to remain deep-equal. For every other keep or trim, require sent_parts and compare it exactly with the ordered reportable ids of the final parts array. For arrays containing un-idable malformed parts, compare only reportable ids; retain whole-message deep equality for keep and G4 survivor checks for trim. Reject sent_parts on remove. Update selftests for all three accepted no-array encodings."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:grader:G3",
+  "fields": {
+   "decision": "modify",
+   "reason": "Reordering is missed, but identity-based subsequence checking can false-fail a legal deep-equal replacement. Compare the whole final array with a canonical expected array instead.",
+   "revised": "Snapshot every input before sanitizing. Build the canonical final array from the validated paper: omit remove entries; use the snapshot for keep; for trim, copy the snapshot and replace parts with the original parts selected by sent_parts, in that order. Deep-compare the entire post-sanitize messages array with that canonical array, reporting order, membership, addition, duplication, or content failures. Do not require object identity."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:grader:G4",
+  "fields": {
+   "decision": "accept",
+   "reason": "R2 requires retained parts and all other message data to survive unchanged. Checking only surviving ids permits content mutation, so trim needs snapshot-based deep checks."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:grader:G5",
+  "fields": {
+   "decision": "reject",
+   "reason": "Counterexample: validate_paper already rejects the reversed paper positionally: expected[0].id a1 conflicts with messages[0].info.id u1, and index 1 likewise conflicts; plugin grading is never reached."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:validation:V1",
+  "fields": {
+   "decision": "modify",
+   "reason": "The malformed remove examples are invalid, but requiring [] and forbidding null contradicts C3. Classifiable malformed parts must also follow section 3 rather than blanket malformed keep.",
+   "revised": "Validate action and remove-field rules before every early continue. Require keep when the message cannot be structurally inspected: null or non-object entry, missing or unusable info, non-array parts, or a throwing accessor. For null entries and non-array parts, accept sent_parts omitted, null, or [] and require deep equality. For array parts, validate normally; non-object parts and missing or non-string types remain classifiable under C1, so keep is not universal. Reject unknown actions everywhere."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:validation:V2",
+  "fields": {
+   "decision": "accept",
+   "reason": "The brief requires each live info object to contain only role. summary:true invokes R3 and makes an empty poisoned step unfixable, so admission must reject it."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:validation:V3",
+  "fields": {
+   "decision": "accept",
+   "reason": "ECMAScript trim includes U+FEFF while Python strip does not; the proposed character set matches ECMAScript whitespace and line terminators."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:validation:V4",
+  "fields": {
+   "decision": "accept",
+   "reason": "At least 30 cases is an explicit deliverable. A one-case paper is incomplete and must be inadmissible before grading, regardless of whether that case passes."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:live:L1",
+  "fields": {
+   "decision": "accept",
+   "reason": "An empty session list or model list performs no required work and currently yields success. Admission and run-count checks must precede database writes and any verdict."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:live:L2",
+  "fields": {
+   "decision": "accept",
+   "reason": "A compaction-mode assistant is R3-exempt, so materialising it can make a poisoned session unfixable. Reject that agent and assert no injected exemption fields."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:live:L3",
+  "fields": {
+   "decision": "accept",
+   "reason": "A harness or transport error is not plugin evidence. Baseline controls and a separate invalid-run status are needed so only reproducible plugin-attributable failures affect the verdict."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:live:L4",
+  "fields": {
+   "decision": "accept",
+   "reason": "Missing logs skip cleanup, and global prefix deletion can remove another exam's rows. Per-invocation session ids with finally-scoped deletion isolate runs."
+  }
+ }
+]

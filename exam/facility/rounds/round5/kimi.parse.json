@@ -1,0 +1,37 @@
+{
+ "usable": true,
+ "errors": [],
+ "signoff": "object",
+ "i6": [
+  {
+   "item": 1,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 2,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 3,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 4,
+   "decision": "object",
+   "reason": "The supported-value list admits symbols, but S erases symbol identity and collapses symbol keys to String(symbol), allowing changes to retained messages to pass."
+  }
+ ],
+ "objections": [
+  {
+   "clause": "C7",
+   "reason": "C7 admits symbols although S cannot distinguish them. The grader can therefore PASS a plugin that changes a retained message, contrary to A7; symbol-keyed own properties have the same defect.",
+   "counterexample": "In an otherwise admissible 30-case module paper, use messages=[{info:{id:\"a\",role:\"assistant\"},parts:[{id:\"p\",type:\"custom\",x:Symbol(\"before\")}]}] and expected keep with sent_parts:[\"p\"]. A stand-in replaces x with Symbol(\"after\"). Both signatures contain [\"symbol\"], so the case PASSES although the retained part changed.",
+   "required_change": "Remove symbols from supported values and reject own symbol keys; invalidate papers containing either and FAIL results introducing either. Alternatively, provide an identity-correct cross-instance encoding. Add this case and a symbol-key variant as regressions."
+  }
+ ],
+ "oracle_filename": "kimi.mjs",
+ "oracle_source": "export function classifyIsBlank(s) {\n  if (typeof s !== 'string') return false;\n  for (let i = 0; i < s.length; i++) {\n    const c = s[i];\n    if (!((c >= '\\u0009' && c <= '\\u000d') || c === '\\u0020' ||\n      c === '\\u00a0' || c === '\\u1680' || (c >= '\\u2000' && c <= '\\u200a') ||\n      c === '\\u2028' || c === '\\u2029' || c === '\\u202f' || c === '\\u205f' ||\n      c === '\\u3000' || c === '\\ufeff')) return false;\n  }\n  return true;\n}\nfunction classifyHasContent(part, type) {\n  if (type === 'tool' || type === 'file') return true;\n  if (type === 'text') {\n    const text = part.text;\n    return typeof text === 'string' && !classifyIsBlank(text);\n  }\n  if (type === 'reasoning' || type === 'step-reasoning') {\n    const text = part.text;\n    if (typeof text === 'string' && !classifyIsBlank(text)) return true;\n    const nested = part.metadata?.anthropic?.signature;\n    if (nested !== null && nested !== undefined) return true;\n    const signature = part.signature;\n    return signature !== null && signature !== undefined;\n  }\n  return type !== 'step-start' && type !== 'step-finish' &&\n    type !== 'snapshot' && type !== 'patch';\n}\nexport function classifyMessage(message) {\n  try {\n    if (message === null || typeof message !== 'object') return null;\n    const info = message.info;\n    if (info?.role !== 'assistant' || info.summary === true || info.mode === 'compaction') return null;\n    const parts = message.parts;\n    if (!Array.isArray(parts)) return null;\n    const originalParts = [], steps = [];\n    let step = null;\n    for (let i = 0; i < parts.length; i++) {\n      const part = parts[i];\n      if (part === null || typeof part !== 'object') return null;\n      const type = part.type;\n      if (typeof type !== 'string') return null;\n      originalParts.push(part);\n      if (step === null || type === 'step-start') {\n        step = { parts: [], content: false }; steps.push(step);\n      }\n      step.parts.push(part);\n      if (classifyHasContent(part, type)) step.content = true;\n    }\n    let nonEmpty = 0; const retainedParts = [];\n    for (const s of steps) if (s.content) {\n      nonEmpty++;\n      for (const p of s.parts) retainedParts.push(p);\n    }\n    if (nonEmpty === 0) return { action: 'remove' };\n    if (nonEmpty === steps.length) return { action: 'keep' };\n    return { action: 'trim', parts, originalParts, retainedParts };\n  } catch { return null; }\n}\nexport const nonAtomicFailures = [];\nfunction sanitizeThrown(error) {\n  try {\n    return [error != null && typeof error.name === 'string' ? error.name : typeof error,\n      error != null && typeof error.message === 'string' ? error.message : ''];\n  } catch { return [typeof error, '']; }\n}\nfunction sanitizeKey(key) { return `${typeof key === 'symbol' ? 's' : 'k'}:${String(key)}`; }\nfunction sanitizeSignature(value, path = []) {\n  try {\n    if (value === null) return '[\"null\"]';\n    const type = typeof value;\n    if (type === 'string' || type === 'boolean') return JSON.stringify([type, value]);\n    if (type === 'undefined' || type === 'function' || type === 'symbol') return JSON.stringify([type]);\n    if (type === 'number') return JSON.stringify(['number', Number.isNaN(value) ? 'NaN' : Object.is(value, -0) ? '-0' : String(value)]);\n    if (type === 'bigint') return JSON.stringify(['bigint', String(value)]);\n    const cycle = path.indexOf(value);\n    if (cycle >= 0) return JSON.stringify(['cycle', cycle]);\n    const next = path.concat([value]);\n    const keys = Reflect.ownKeys(value).sort((a, b) => {\n      const x = sanitizeKey(a), y = sanitizeKey(b);\n      return x < y ? -1 : x > y ? 1 : 0;\n    });\n    const entries = keys.map(key => {\n      const descriptor = Object.getOwnPropertyDescriptor(value, key);\n      let read;\n      try { read = sanitizeSignature(value[key], next); }\n      catch (error) { read = JSON.stringify(['throws', ...sanitizeThrown(error)]); }\n      return [String(key), descriptor.enumerable, 'value' in descriptor ? 'data' : 'accessor', read];\n    });\n    return JSON.stringify([Array.isArray(value) ? 'array' : 'object', entries]);\n  } catch (error) { return JSON.stringify(['throws', ...sanitizeThrown(error)]); }\n}\nfunction sanitizeMutation(array, index, label, write) {\n  const before = sanitizeSignature(array);\n  try { write(); return true; }\n  catch (error) {\n    if (before !== sanitizeSignature(array)) {\n      try { nonAtomicFailures.push({ array: label, index, name: sanitizeThrown(error)[0] }); } catch {}\n    }\n    return false;\n  }\n}\nexport function sanitizeApplyDecision(messages, index, decision) {\n  try {\n    if (decision?.action === 'remove' && index >= 0 && index < messages.length) {\n      return sanitizeMutation(messages, index, 'messages', () => {\n        Array.prototype.splice.call(messages, index, 1);\n      });\n    }\n    if (decision?.action === 'trim') {\n      const parts = decision.parts, kept = decision.retainedParts;\n      sanitizeMutation(parts, index, 'parts', () => {\n        for (let i = 0; i < kept.length; i++) parts[i] = kept[i];\n        parts.length = kept.length;\n      });\n    }\n  } catch {}\n  return false;\n}\nimport { classifyMessage } from './classify.mjs';\nimport { nonAtomicFailures, sanitizeApplyDecision } from './rewrite.mjs';\n\nexport default function sanitize(messages) {\n  try { nonAtomicFailures.length = 0; } catch {}\n  let index = 0;\n  try {\n    while (index < messages.length) {\n      const decision = classifyMessage(messages[index]);\n      if (decision?.action === 'remove') {\n        if (sanitizeApplyDecision(messages, index, decision)) continue;\n      } else if (decision?.action === 'trim') {\n        sanitizeApplyDecision(messages, index, decision);\n      }\n      index += 1;\n    }\n  } catch {}\n  return messages;\n}\n"
+}

@@ -1,0 +1,142 @@
+[
+ {
+  "kind": "VOTE",
+  "header": "kimi:contract:C1",
+  "fields": {
+   "decision": "accept",
+   "reason": "The conflict is real. Section 3 explicitly classifies those parts, so its example is removable; malformed keep must be narrowed to messages whose structure cannot be inspected."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:contract:C2",
+  "fields": {
+   "decision": "accept",
+   "reason": "file is listed but unclassified, so a file-only step has no contract-derived outcome. Treating every file part as content is the conservative resolution."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:contract:C3",
+  "fields": {
+   "decision": "accept",
+   "reason": "The schema cannot define a full id list for null or non-array parts. Deep equality with nonnormative sent_parts there avoids encoding-dependent false failures."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:contract:C4",
+  "fields": {
+   "decision": "modify",
+   "reason": "The conflict is valid, but a frozen outer array does not make nested trims impossible. The fallback should apply per required mutation, not to the whole input.",
+   "revised": "R4 overrides R1/R2 only when the required mutation cannot be performed, and the plugin must not throw. A frozen outer messages array prevents removals but does not prevent trims through mutable nested parts or a writable message. A trim is impossible only when neither its parts array can be mutated nor message.parts can be replaced; leave that message unchanged. A frozen message remains removable from a mutable outer array. Process every other message normally; impossible remove or trim is graded keep."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:grader:G1",
+  "fields": {
+   "decision": "accept",
+   "reason": "An invalid or empty paper cannot support a pass. Ungradeable cases must invalidate the paper and produce a distinct nonzero status before any aggregate plugin verdict."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:grader:G2",
+  "fields": {
+   "decision": "modify",
+   "reason": "The false failure is real, but its fix conflicts with C3 and rejects valid no-array encodings. Deep equality protects those values; ordinary array keep and trim still need id comparison.",
+   "revised": "For keep whose input is null or has no parts array, accept sent_parts omitted, null, or []; do not compare it, but require the whole value to remain deep-equal. For every other keep or trim, require sent_parts and compare it exactly with the ordered reportable ids of the final parts array. For arrays containing un-idable malformed parts, compare only reportable ids; retain whole-message deep equality for keep and G4 survivor checks for trim. Reject sent_parts on remove. Update selftests for all three accepted no-array encodings."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:grader:G3",
+  "fields": {
+   "decision": "modify",
+   "reason": "Reordering is missed, but identity-based subsequence checking can false-fail a legal deep-equal replacement. Compare the whole final array with a canonical expected array instead.",
+   "revised": "Snapshot every input before sanitizing. Build the canonical final array from the validated paper: omit remove entries; use the snapshot for keep; for trim, copy the snapshot and replace parts with the original parts selected by sent_parts, in that order. Deep-compare the entire post-sanitize messages array with that canonical array, reporting order, membership, addition, duplication, or content failures. Do not require object identity."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:grader:G4",
+  "fields": {
+   "decision": "accept",
+   "reason": "R2 requires retained parts and all other message data to survive unchanged. Checking only surviving ids permits content mutation, so trim needs snapshot-based deep checks."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:grader:G5",
+  "fields": {
+   "decision": "reject",
+   "reason": "Counterexample: validate_paper already rejects the reversed paper positionally: expected[0].id a1 conflicts with messages[0].info.id u1, and index 1 likewise conflicts; plugin grading is never reached."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:validation:V1",
+  "fields": {
+   "decision": "modify",
+   "reason": "The malformed remove examples are invalid, but requiring [] and forbidding null contradicts C3. Classifiable malformed parts must also follow section 3 rather than blanket malformed keep.",
+   "revised": "Validate action and remove-field rules before every early continue. Require keep when the message cannot be structurally inspected: null or non-object entry, missing or unusable info, non-array parts, or a throwing accessor. For null entries and non-array parts, accept sent_parts omitted, null, or [] and require deep equality. For array parts, validate normally; non-object parts and missing or non-string types remain classifiable under C1, so keep is not universal. Reject unknown actions everywhere."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:validation:V2",
+  "fields": {
+   "decision": "accept",
+   "reason": "The brief requires each live info object to contain only role. summary:true invokes R3 and makes an empty poisoned step unfixable, so admission must reject it."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:validation:V3",
+  "fields": {
+   "decision": "accept",
+   "reason": "ECMAScript trim includes U+FEFF while Python strip does not; the proposed character set matches ECMAScript whitespace and line terminators."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:validation:V4",
+  "fields": {
+   "decision": "accept",
+   "reason": "At least 30 cases is an explicit deliverable. A one-case paper is incomplete and must be inadmissible before grading, regardless of whether that case passes."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:live:L1",
+  "fields": {
+   "decision": "accept",
+   "reason": "An empty session list or model list performs no required work and currently yields success. Admission and run-count checks must precede database writes and any verdict."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:live:L2",
+  "fields": {
+   "decision": "accept",
+   "reason": "A compaction-mode assistant is R3-exempt, so materialising it can make a poisoned session unfixable. Reject that agent and assert no injected exemption fields."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:live:L3",
+  "fields": {
+   "decision": "accept",
+   "reason": "A harness or transport error is not plugin evidence. Baseline controls and a separate invalid-run status are needed so only reproducible plugin-attributable failures affect the verdict."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "kimi:live:L4",
+  "fields": {
+   "decision": "accept",
+   "reason": "Missing logs skip cleanup, and global prefix deletion can remove another exam's rows. Per-invocation session ids with finally-scoped deletion isolate runs."
+  }
+ }
+]

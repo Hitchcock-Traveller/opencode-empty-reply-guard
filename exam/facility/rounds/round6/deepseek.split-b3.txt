@@ -1,0 +1,41 @@
+sanitize.mjs
+```js
+import { classifyMessage } from './classify.mjs';
+import { nonAtomicFailures, sanitizeApplyDecision } from './rewrite.mjs';
+
+export default function sanitize(messages) {
+  try {
+    nonAtomicFailures.length = 0;
+    if (!Array.isArray(messages)) return messages;
+
+    let i = 0;
+    while (i < messages.length) {
+      const message = messages[i];
+      const decision = classifyMessage(message);
+
+      if (decision === null) {
+        i++;
+        continue;
+      }
+
+      if (decision.action === 'remove') {
+        if (sanitizeApplyDecision(messages, i, decision)) continue;
+        i++;
+        continue;
+      }
+
+      if (decision.action === 'trim') {
+        sanitizeApplyDecision(messages, i, decision);
+        i++;
+        continue;
+      }
+
+      i++;
+    }
+
+    return messages;
+  } catch {
+    return messages;
+  }
+}
+```

@@ -1,0 +1,467 @@
+{
+ "family": "deepseek",
+ "contract_issues": [
+  {
+   "severity": "bug",
+   "where": "content-bearing reasoning signature",
+   "quote": "carries a signature (`metadata.anthropic.signature`, or a top-level `signature`, being neither `null` nor `undefined`)",
+   "what": "An empty-string signature is neither null nor undefined, so literal text makes the reasoning part content-bearing. Ordinary reading of 'carries a signature' excludes empty string, producing the opposite verdict.",
+   "correct": "Literal contract says empty string qualifies, so the step is non-empty and the message must be keep.",
+   "current": "A reader using the ordinary meaning of signature would mark remove. The contract text supports both outcomes.",
+   "fix": "State explicitly whether an empty-string signature counts. If it must not count, use `typeof sig === 'string' && sig.trim() !== ''`; if it counts, say any value except null or undefined.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "step-start"
+       },
+       {
+        "id": "p2",
+        "type": "reasoning",
+        "text": "",
+        "metadata": {
+         "anthropic": {
+          "signature": ""
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "keep",
+      "sent_parts": [
+       "p1",
+       "p2"
+      ]
+     }
+    ]
+   },
+   "area": "contract",
+   "id": "C1"
+  },
+  {
+   "severity": "bug",
+   "where": "R1 empty assistant message definition",
+   "quote": "an assistant message with no parts at all",
+   "what": "`parts: null` is not an array. R1's 'no parts at all' can be read to include null and remove the message; R4 and section 4.1 treat it as malformed and keep. The contract text does not choose.",
+   "correct": "A non-array `parts` is malformed and cannot be handled; R4 requires the message be left unchanged, so keep.",
+   "current": "A literal R1 reading removes it; a malformed-input reading keeps it. Both are defensible from the normative text.",
+   "fix": "Define empty assistant message as `Array.isArray(parts) && parts.length === 0`. Add an explicit rule that non-array `parts` is left unchanged.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": null
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "keep",
+      "sent_parts": []
+     }
+    ]
+   },
+   "area": "contract",
+   "id": "C2"
+  },
+  {
+   "severity": "bug",
+   "where": "empty-step classification for part objects missing type",
+   "quote": "parts with a missing or non-string `type`",
+   "what": "A sole part object with missing `type` is never content-bearing, so the implicit first step is empty and R1 removes the message. But missing type is malformed input and section 4.1 says keep.",
+   "correct": "A part object without a string `type` is malformed; the message is input the plugin cannot handle and must be left unchanged, so keep.",
+   "current": "Literal R1 removes it; section 4.1 expects keep. The contract text alone supports both outcomes.",
+   "fix": "Add a rule: if any part is an object with missing or non-string `type`, leave the whole message unchanged and do not treat that part as content-bearing or empty.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "p1"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "keep",
+      "sent_parts": [
+       "p1"
+      ]
+     }
+    ]
+   },
+   "area": "contract",
+   "id": "C3"
+  },
+  {
+   "severity": "gap",
+   "where": "R2 vs R4 for frozen objects",
+   "quote": "input it cannot handle is left unchanged",
+   "what": "A frozen assistant message with one empty and one non-empty step cannot be trimmed in place. R2 requires trim; R4 says leave unchanged when it cannot handle. No rule says which wins.",
+   "correct": "Frozen object is malformed; the needed mutation is impossible, so R4 must override R2 and the message is keep, with no throw.",
+   "current": "The contract can be read as either trim under R2 or keep under R4; examiner and grader can choose opposite outcomes.",
+   "fix": "Add precedence: R4 overrides R1/R2 when the required mutation is impossible because the array or message is frozen; leave the frozen object unchanged.",
+   "area": "contract",
+   "id": "C4"
+  },
+  {
+   "severity": "gap",
+   "where": "R4 scope of input",
+   "quote": "input it cannot handle is left unchanged",
+   "what": "It is not stated whether `input` in R4 is the whole array or one message. Example: first item null, second an empty assistant message.",
+   "correct": "The null item is left unchanged, but the later empty assistant message is still processed and removed; R4 is per message.",
+   "current": "A whole-array reading leaves the empty assistant in place as keep; a per-item reading removes it. Contract text supports both.",
+   "fix": "Add: only the unhandleable message is left unchanged; process all other messages normally under R1-R3.",
+   "case": {
+    "messages": [
+     null,
+     {
+      "info": {
+       "id": "a2",
+       "role": "assistant"
+      },
+      "parts": []
+     }
+    ],
+    "expected": [
+     {
+      "id": null,
+      "action": "keep",
+      "sent_parts": []
+     },
+     {
+      "id": "a2",
+      "action": "remove"
+     }
+    ]
+   },
+   "area": "contract",
+   "id": "C5"
+  }
+ ],
+ "grader_issues": [
+  {
+   "severity": "bug",
+   "where": "gradeCase, after `actual.action === 'trim'`",
+   "quote": "the parts of those steps are unchanged and keep their original order.",
+   "what": "A plugin that removes an empty step but also mutates a retained part is reported as trim with sent_parts matching, so the case passes.",
+   "correct": "A trim outcome must also require the retained parts and message info to be unchanged; only the empty-step parts are gone.",
+   "current": "gradeCase compares only part IDs after a trim; it skips the stable(original) equality check unless actual.action is keep.",
+   "fix": "After sent_parts comparison, if actual.action is trim also require stable(original) === before[index].json, and report a problem if not.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "s1",
+        "type": "step-start"
+       },
+       {
+        "id": "e",
+        "type": "reasoning",
+        "text": ""
+       },
+       {
+        "id": "s2",
+        "type": "step-start"
+       },
+       {
+        "id": "t",
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "trim",
+      "sent_parts": [
+       "s2",
+       "t"
+      ]
+     }
+    ]
+   },
+   "area": "grader",
+   "id": "G1"
+  },
+  {
+   "severity": "bug",
+   "where": "gradeCase, per-message `retained` and `sent_parts` checks",
+   "quote": "The relative order of the retained messages never changes.",
+   "what": "A plugin that swaps two retained messages passes because the grader checks only that each original object is still present and unchanged.",
+   "correct": "The grader must verify the retained messages appear at the same positions relative to each other as in the input.",
+   "current": "No position or order check exists; messages.includes(original) is true after a swap and both messages are reported keep.",
+   "fix": "Build an order map from retained originals via messages.indexOf(original) and compare it to the expected input order, or compare messages order directly.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     },
+     {
+      "info": {
+       "id": "u2",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p2",
+        "type": "text",
+        "text": "bye"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "u1",
+      "action": "keep",
+      "sent_parts": [
+       "p1"
+      ]
+     },
+     {
+      "id": "u2",
+      "action": "keep",
+      "sent_parts": [
+       "p2"
+      ]
+     }
+    ]
+   },
+   "area": "grader",
+   "id": "G2"
+  },
+  {
+   "severity": "bug",
+   "where": "gradeCase, `partIds` and sent_parts comparison for malformed input",
+   "quote": "For malformed input, the expected outcome of the malformed message itself is keep.",
+   "what": "A null message or non-array parts left unchanged is reported as sending null instead of required [], so a valid malformed case fails.",
+   "correct": "For a message with no reportable parts, the actual sent-part list should be [], not null, and should match sent_parts [].",
+   "current": "partIds returns null for a message that is not an object or whose parts is not an array; sent comparison then prints requires sending [], the plugin sends null.",
+   "fix": "Make partIds return [] whenever there is no reportable parts array, including null message; keep null only for the remove action.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     },
+     null
+    ],
+    "expected": [
+     {
+      "id": "u1",
+      "action": "keep",
+      "sent_parts": [
+       "p1"
+      ]
+     },
+     {
+      "id": null,
+      "action": "keep",
+      "sent_parts": []
+     }
+    ]
+   },
+   "area": "grader",
+   "id": "G3"
+  },
+  {
+   "severity": "bug",
+   "where": "process exit line and ungradeable tally",
+   "quote": "cases whose expected entries do not line up with the input messages are reported as ungradeable",
+   "what": "A paper containing only ungradeable cases exits zero because totalFailed is zero, so the run can be treated as a pass.",
+   "correct": "Invalid papers with ungradeable cases must make the grader exit non-zero or otherwise be rejected; a pass requires at least one gradeable case and no failures.",
+   "current": "Exit code depends only on totalFailed, not totalUngradeable; it prints ALL GRADEABLE CASES PASS even when every case is ungradeable.",
+   "fix": "Exit non-zero when totalUngradeable > 0, or add a separate reject status that CI treats as failure.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     }
+    ],
+    "expected": []
+   },
+   "area": "grader",
+   "id": "G4"
+  },
+  {
+   "severity": "gap",
+   "where": "gradeCase guard `!test.messages.length`",
+   "quote": "messages: an array of items shaped",
+   "what": "An empty messages array with empty expected is valid input and must be a trivially passing case, but the grader marks it ungradeable.",
+   "correct": "The case should be graded: sanitize receives [], no messages are removed or trimmed, and expected [] matches.",
+   "current": "The guard treats zero messages as ungradeable and returns before running the plugin.",
+   "fix": "Remove `!test.messages.length`; require only Array.isArray(test.messages) and matching expected length, and let the loop handle zero entries.",
+   "case": {
+    "messages": [],
+    "expected": []
+   },
+   "area": "grader",
+   "id": "G5"
+  }
+ ],
+ "validation_issues": [
+  {
+   "severity": "gap",
+   "where": "validate_paper case-count check",
+   "quote": "cases missing or empty",
+   "what": "A paper with only one valid unit case and three valid live_sessions passes validation, even though the brief requires at least 30 cases.",
+   "correct": "Reject any paper whose cases array has fewer than 30 entries before grading it.",
+   "current": "validate_paper only tests that cases is a non-empty list; it never checks len(cases) >= 30.",
+   "fix": "After the cases non-empty check add: if len(cases) < 30: errors.append('cases must contain at least 30 cases, has %d' % len(cases))",
+   "area": "validation",
+   "id": "V1"
+  },
+  {
+   "severity": "bug",
+   "where": "validate_live session loop",
+   "quote": "for session in sessions:",
+   "what": "If live_sessions contains a null entry, validate_live itself throws AttributeError instead of returning a paper error.",
+   "correct": "Validation must reject non-object live_sessions entries and continue; it must never crash on malformed paper JSON.",
+   "current": "The loop calls session.get on the null entry, so validate_paper aborts with an exception rather than returning errors.",
+   "fix": "Insert before the name line: if not isinstance(session, dict): errors.append('live session %d is not an object' % number); continue",
+   "area": "validation",
+   "id": "V2"
+  },
+  {
+   "severity": "gap",
+   "where": "validate_live assistant part loop",
+   "quote": "elif kind == 'step-finish': open_step = False",
+   "what": "A live assistant message whose parts are step-start then text, with no step-finish, is accepted because open_step is never checked after the loop.",
+   "correct": "Reject any live assistant message where a step is still open after all parts; each step must end with step-finish.",
+   "current": "validate_live records no error for the unclosed step and the healthy session passes.",
+   "fix": "After the part loop add: if open_step: errors.append('live %s message %d: step-start without step-finish' % (name, index))",
+   "area": "validation",
+   "id": "V3"
+  },
+  {
+   "severity": "bug",
+   "where": "is_content text branch",
+   "quote": "bool(part['text'].strip())",
+   "what": "Python strip removes U+0085 but JavaScript String.prototype.trim does not. A healthy live session whose assistant text is only U+0085 is misclassified as having an empty step.",
+   "correct": "The contract defines whitespace exactly as JS trim; U+0085 survives JS trim and is non-blank, so the session must be healthy.",
+   "current": "validate_live uses is_content, so it strips U+0085 to empty and rejects the healthy session as containing a content-less step.",
+   "fix": "Replace Python strip with a JS-trim-equivalent check over JS whitespace and line-terminator code points, or call a Node helper; do not use str.strip.",
+   "area": "validation",
+   "id": "V4"
+  }
+ ],
+ "live_issues": [
+  {
+   "severity": "bug",
+   "where": "live.py main after paper load",
+   "quote": "errors = seed_scratch.__dict__.get('validate_live')",
+   "what": "live.py fetches validate_live but never calls it. An invalid paper with live_sessions [] runs zero sessions, prints 0 failed, and returns 0 as a pass.",
+   "correct": "The live exam must reject invalid live_sessions before materialising; zero valid runs must never pass.",
+   "current": "The for loop over paper['live_sessions'] is empty, number remains 0, failures remains 0, so main returns success.",
+   "fix": "Call the validator and abort on errors: errors = validate_live(paper.get('live_sessions')); if errors: print(errors); return 2",
+   "area": "live",
+   "id": "L1"
+  },
+  {
+   "severity": "risk",
+   "where": "live.py materialise sid generation",
+   "quote": "sid = 'ses_guarde2e' + hashlib.sha1(...).hexdigest()[:17]",
+   "what": "A previous run with --keep leaves guard-e2e sessions whose sid is the same deterministic value. A later non-keep run of the same paper/session/model cannot insert the same sid and crashes.",
+   "correct": "The live exam must be rerunnable; pre-existing guard-e2e sessions from this paper/model must be cleaned first or the sid must be unique per run.",
+   "current": "materialise executes insert into session with the duplicate deterministic id and hits a primary-key/unique constraint error, aborting the run.",
+   "fix": "Before inserting, delete any existing session with this sid or add a per-run nonce to the sid and title; never reuse the same sid after --keep.",
+   "area": "live",
+   "id": "L2"
+  },
+  {
+   "severity": "bug",
+   "where": "live.py main model parsing",
+   "quote": "models = [item.strip() for item in args.models.split(',') if item.strip()]",
+   "what": "Running with --models '' or --models ',' gives models=[]; the loops execute zero runs and main returns 0, printing 0 failed.",
+   "correct": "The live exam must reject an empty model list; at least one real model must run every live session.",
+   "current": "There is no check that models is non-empty, so the program exits 0 without testing the plugin.",
+   "fix": "After parsing models add: if not models: print('no models specified'); return 2",
+   "area": "live",
+   "id": "L3"
+  }
+ ],
+ "meta_tests": [
+  {
+   "id": "M1",
+   "name": "trim must also be deep-equal",
+   "stand_in": "A sanitizeMessages function that, for an assistant message with one empty step and one non-empty step, splices out the empty step and changes the retained text part text to y.",
+   "detected": "The grader must print FAIL for the case with a problem such as trim changed the message or stable mismatch; it must not pass."
+  },
+  {
+   "id": "M2",
+   "name": "retained order is checked",
+   "stand_in": "A sanitizeMessages function that swaps the first two messages of any array of length at least two.",
+   "detected": "The grader must print FAIL for a case expecting both messages keep, with a problem like retained message order changed."
+  },
+  {
+   "id": "M3",
+   "name": "malformed null keep with empty sent parts",
+   "stand_in": "A no-op sanitizeMessages and a paper case whose messages are [user message, null] and whose null expected entry is keep with sent_parts [].",
+   "detected": "The grader must pass that case; it must not print requires sending [], the plugin sends null."
+  },
+  {
+   "id": "M4",
+   "name": "ungradeable paper cannot exit zero",
+   "stand_in": "A paper with one case whose messages array has one message and expected array is empty, and a no-op sanitizeMessages.",
+   "detected": "The grader must report the case as ungradeable and must exit non-zero or otherwise reject the paper, not print a pass."
+  }
+ ],
+ "decision_rule": "The plugin passes iff: the paper is admissible, has at least 30 unit cases and valid live_sessions; every unit case is gradeable and graded PASS; ungradeable cases reject the paper; every live session runs once per requested model with exit 0, non-empty reply, log fixes >0 for poisoned and 0 for healthy. Any invalid paper, ungradeable case or failed live run means no pass. Facility failures are rerun, not charged to the plugin.",
+ "notes": ""
+}

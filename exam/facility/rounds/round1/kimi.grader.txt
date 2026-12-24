@@ -1,0 +1,78 @@
+ISSUE grader:G1
+severity: bug
+where: final tally and process exit
+quote: Exit code 0 only when every gradeable case of every paper passes
+what: Structurally ungradeable or empty papers can still produce the overall pass verdict.
+correct: The case is not a plugin failure, but its paper is invalid and cannot support a passing exam.
+current: It prints UNGRADEABLE, then ALL GRADEABLE CASES PASS, and exits zero. An empty paper also exits zero.
+fix: Reject the whole paper when any case is ungradeable; zero cases is also invalid. Reserve exit zero for admissible, nonempty papers with no failures or invalid papers. Use a distinct nonzero exit for paper rejection.
+CASE {"messages":[{"info":{"id":"a1","role":"assistant"},"parts":[]}],"expected":[]}
+END
+
+ISSUE grader:G2
+severity: bug
+where: partIds and conditional sent_parts comparison
+quote: parts without one are not reportable and are skipped on both sides
+what: Malformed kept messages with an empty required id list are false-failed, while omitted sent_parts can escape comparison.
+correct: A no-op plugin must pass: both malformed entries remain unchanged, and their reportable sent id list is empty.
+current: Both entries produce sent null and mismatch the supplied empty list. Omitting sent_parts instead skips the comparison entirely.
+fix: For keep/trim, missing sent_parts invalidates the paper. Compare on every keep/trim against actual.sent normalized from null to an empty list; never compare for remove. Retain deep equality for the malformed value itself. Update the selftest null entry accordingly.
+CASE {"messages":[null,{"info":{"id":"m1","role":"user"},"parts":"broken"}],"expected":[{"id":null,"action":"keep","sent_parts":[]},{"id":"m1","action":"keep","sent_parts":[]}]}
+END
+
+ISSUE grader:G3
+severity: bug
+where: gradeCase after sanitize; retained-message checks
+quote: The relative order of the retained messages never changes
+what: Final message order and array membership are never checked, so reordering retained messages can pass.
+correct: Reversing these two kept messages violates R4 and must fail despite each message remaining deep-equal.
+current: A stand-in that only reverses the array passes: includes finds both originals, and all per-message comparisons succeed.
+fix: Require the final array to be exactly an order-preserving subsequence of the originals, with no additions or duplicates. For example, compare messages against originals.filter(x => messages.includes(x)) by length and element order, and report an order/membership problem on any difference.
+CASE {"messages":[{"info":{"id":"u1","role":"user"},"parts":[{"id":"p1","type":"text","text":"a"}]},{"info":{"id":"u2","role":"user"},"parts":[{"id":"p2","type":"text","text":"b"}]}],"expected":[{"id":"u1","action":"keep","sent_parts":["p1"]},{"id":"u2","action":"keep","sent_parts":["p2"]}]}
+END
+
+ISSUE grader:G4
+severity: bug
+where: trim grading and keep-only stable comparison
+quote: the parts of those steps are unchanged and keep their original order
+what: Trim checks only action and part ids; retained parts and message metadata may be mutated without detection.
+correct: The stand-in must fail because t1 is retained by R2 but its text is no longer unchanged.
+current: A stand-in removing s0,r0 and changing t1.text from x to y passes: trim and the two surviving ids match, and stable is checked only for keep.
+fix: For trim, require all non-parts message fields to remain deep-equal. Require final parts to be an order-preserving subsequence of the original parts, with every survivor deep-equal to its pre-sanitize snapshot. Continue whole-message deep equality for keep.
+CASE {"messages":[{"info":{"id":"a1","role":"assistant"},"parts":[{"id":"s0","type":"step-start"},{"id":"r0","type":"reasoning","text":""},{"id":"s1","type":"step-start"},{"id":"t1","type":"text","text":"x"}]}],"expected":[{"id":"a1","action":"trim","sent_parts":["s1","t1"]}]}
+END
+
+ISSUE grader:G5
+severity: bug
+where: initial admissibility check and expected.forEach alignment
+quote: cases whose expected entries do not line up with the input messages are reported as ungradeable
+what: Expected ids and actions are not validated against input messages, so examiner errors are attributed to the plugin.
+correct: The reversed expected entries violate section 4.1; reject the paper without issuing a plugin verdict.
+current: A correct plugin keeping u1 and removing a1 receives two action mismatches; the case is failed, not ungradeable.
+fix: Before sanitizing, validate each expected entry against the input at that index: exact id or null, allowed action, and sent_parts presence rules. Also validate referenced part ids and ordering. Any violation invalidates the paper rather than creating a plugin failure.
+CASE {"messages":[{"info":{"id":"u1","role":"user"},"parts":[{"id":"p1","type":"text","text":"hi"}]},{"info":{"id":"a1","role":"assistant"},"parts":[]}],"expected":[{"id":"a1","action":"remove"},{"id":"u1","action":"keep","sent_parts":["p1"]}]}
+END
+
+META M1
+name: Reordering retained messages must fail
+stand_in: Run G3 with sanitizeMessages reversing the array in place and changing nothing else.
+detected: The case fails specifically for final message order; identical per-message actions, ids and deep equality do not suffice.
+END
+
+META M2
+name: Trim cannot hide retained-part mutation
+stand_in: On G4, remove s0 and r0, retain s1 and t1, then change the retained text from x to y.
+detected: The case fails because a retained part changed; matching trim and part-id lists are insufficient.
+END
+
+META M3
+name: Malformed empty id lists grade consistently
+stand_in: Use a no-op plugin with G2; add a variant omitting sent_parts on one malformed keep entry.
+detected: G2 passes. The omission variant is rejected as an invalid paper, not silently accepted.
+END
+
+META M4
+name: Invalid papers never produce exam pass
+stand_in: Submit an empty paper, G1, and G5 using an otherwise correct plugin.
+detected: Each paper is rejected with nonzero exit; no all-pass line appears, and structural errors are not plugin failures.
+END

@@ -1,0 +1,43 @@
+ISSUE live:L1
+severity: bug
+where: main, admission and run-count checks
+quote: return 0 if not failures else 1
+what: An empty or incomplete live paper can pass without the required runs; validate_live is never invoked.
+correct: Reject invalid papers before writes; exactly two poisoned and one healthy session must run with every requested model.
+current: With live_sessions equal to [], the loops execute zero times, print 0 runs, 0 failed, and exit 0. Empty --models does the same with a valid paper.
+fix: Call validate_live before materialisation and return 2 on errors. Reject empty models; require exactly three valid sessions and number == 3 * len(models) before success.
+END
+
+ISSUE live:L2
+severity: bug
+where: materialise, assistant data construction
+quote: none
+what: Selecting the compaction agent creates contract-exempt history, then grades it as poisoned history requiring a fix.
+correct: R3 leaves even empty assistant messages with info.mode equal to 'compaction' unchanged; examiner live histories specify no mode.
+current: materialise writes mode from agent. With --agent compaction, a correct plugin performs no fix, so fixes is zero and the poisoned run fails; provider rejection also fails it.
+fix: After agent selection, reject 'compaction' as a harness error. Before insertion, assert that no assistant data has mode 'compaction' or summary true.
+END
+
+ISSUE live:L3
+severity: bug
+where: main, run failure attribution
+quote: failures += [] if passed else [outcome]
+what: Model-index, provider, timeout and CLI failures are indistinguishable from plugin defects in the exam result.
+correct: A facility failure gives NO VERDICT and is rerun; only a reproduced plugin-attributable failure may fail the plugin.
+current: With --models ghost/none and an existing log, opencode exits nonzero before a request; passed is false and live.py exits 1 although the plugin never ran.
+fix: Preflight CLI, credentials and models. Per model, require a healthy no-plugin control to succeed and a poisoned no-plugin control to return 'must not be empty'. Classify transport, model and harness errors as invalid runs with distinct status; diagnose and rerun before any plugin verdict.
+END
+
+ISSUE live:L4
+severity: bug
+where: run log handling and main cleanup
+quote: seed_scratch.cleanup()
+what: Cleanup is neither exception-safe nor invocation-scoped, so residue or cross-run deletion can invalidate later runs.
+correct: Unless --keep is set, remove exactly this invocation's materialised sessions on every exit; preserve unrelated and concurrent sessions.
+current: If GUARD_LOG is absent, open raises and skips cleanup, leaving rows. With concurrent exams A and B, A's no-argument prefix cleanup can delete B's active guard-e2e session, making B fail.
+fix: Treat a missing log as empty. Track returned sids, wrap all materialisation and runs in try/finally, and delete only those sids unless --keep. Do not invoke global prefix cleanup.
+END
+
+DECISION_RULE
+Pass only when every paper is admissible and every unit case in every admitted paper passes, with no skipped or ungradeable case. A malformed paper or ungradeable case blocks the exam for paper correction and gives no plugin verdict. Every required live session×model run must pass after controls and cleanup. Any reproduced plugin-attributable failure is FAIL; facility, model, harness or examiner failures are NO VERDICT and require rerun, never PASS.
+END

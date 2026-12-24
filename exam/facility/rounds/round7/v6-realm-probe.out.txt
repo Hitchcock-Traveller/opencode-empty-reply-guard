@@ -1,0 +1,318 @@
+node v24.18.0
+
+## Q1 own properties of the realm's global object: kept, deleted, made undefined, stuck
+kept (10): Object Array Number Infinity NaN undefined Boolean String JSON Math
+deleted (57)
+madeUndefined (0): 
+stuck (0): 
+deleted, in groups:
+  the list of L.1 names Map Set WeakMap WeakSet Proxy Reflect Symbol Date RegExp Promise:
+    Map                   deleted
+    Set                   deleted
+    WeakMap               deleted
+    WeakSet               deleted
+    Proxy                 deleted
+    Reflect               deleted
+    Symbol                deleted
+    Date                  deleted
+    RegExp                deleted
+    Promise               deleted
+  error types:
+    Error                 deleted
+    TypeError             deleted
+    RangeError            deleted
+    ReferenceError        deleted
+    SyntaxError           deleted
+    EvalError             deleted
+    URIError              deleted
+    AggregateError        deleted
+    SuppressedError       deleted
+  typed arrays:
+    Int8Array             deleted
+    Uint8Array            deleted
+    Uint8ClampedArray     deleted
+    Int16Array            deleted
+    Uint16Array           deleted
+    Int32Array            deleted
+    Uint32Array           deleted
+    Float16Array          deleted
+    Float32Array          deleted
+    Float64Array          deleted
+    BigInt64Array         deleted
+    BigUint64Array        deleted
+  buffers and views:
+    ArrayBuffer           deleted
+    SharedArrayBuffer     deleted
+    DataView              deleted
+    Atomics               deleted
+  WebAssembly:
+    WebAssembly           deleted
+  Intl:
+    Intl                  deleted
+  eval Function GeneratorFunction AsyncFunction:
+    eval                  deleted
+    Function              deleted
+    GeneratorFunction     not an own name of the global
+    AsyncFunction         not an own name of the global
+    AsyncGeneratorFunctionnot an own name of the global
+  others:
+    globalThis            deleted
+    BigInt                deleted
+    queueMicrotask        not an own name of the global
+    structuredClone       not an own name of the global
+    setTimeout            not an own name of the global
+    console               deleted
+    global                not an own name of the global
+    process               not an own name of the global
+    require               not an own name of the global
+    module                not an own name of the global
+    exports               not an own name of the global
+    Buffer                not an own name of the global
+    URL                   not an own name of the global
+    TextEncoder           not an own name of the global
+    WeakRef               deleted
+    FinalizationRegistry  deleted
+    Iterator              deleted
+    DisposableStack       deleted
+    AsyncDisposableStack  deleted
+    escape                deleted
+    unescape              deleted
+    encodeURIComponent    deleted
+    decodeURIComponent    deleted
+    encodeURI             deleted
+    decodeURI             deleted
+    parseInt              deleted
+    parseFloat            deleted
+    isFinite              deleted
+    isNaN                 deleted
+  kept on purpose:
+    Object                KEPT
+    Array                 KEPT
+    JSON                  KEPT
+    Number                KEPT
+    String                KEPT
+    Boolean               KEPT
+    Math                  KEPT
+    undefined             KEPT
+    NaN                   KEPT
+    Infinity              KEPT
+left on the global after the initialisation (11): Object Array Number Infinity NaN undefined Boolean String JSON Math paper
+constructor properties silenced: 12; failed: 0
+objects frozen: 234 of 234 reached
+Object.isFrozen(Object.prototype) = true; Object.isFrozen(Array.prototype) = true; Object.isFrozen(Object) = true
+
+## Q2 after the initialisation: what the realm still reaches (strict expressions)
+  typeof eval                                                              => ok: string "undefined"
+  typeof Function                                                          => ok: string "undefined"
+  typeof process                                                           => ok: string "undefined"
+  typeof require                                                           => ok: string "undefined"
+  typeof module                                                            => ok: string "undefined"
+  typeof WebAssembly                                                       => ok: string "undefined"
+  typeof Symbol                                                            => ok: string "undefined"
+  typeof Reflect                                                           => ok: string "undefined"
+  typeof Proxy                                                             => ok: string "undefined"
+  typeof Map                                                               => ok: string "undefined"
+  typeof Promise                                                           => ok: string "undefined"
+  typeof globalThis                                                        => ok: string "undefined"
+  typeof setTimeout                                                        => ok: string "undefined"
+  typeof Buffer                                                            => ok: string "undefined"
+  typeof global                                                            => ok: string "undefined"
+  (function () {}).constructor                                             => ok: undefined undefined
+  Object.getPrototypeOf(function () {}).constructor   [Function.prototype.constructor] => ok: undefined undefined
+  ({}).constructor                                                         => ok: undefined undefined
+  Object.prototype.constructor                                             => ok: undefined undefined
+  Array.prototype.constructor                                              => ok: undefined undefined
+  Object.constructor                                                       => ok: undefined undefined
+  Array.constructor                                                        => ok: undefined undefined
+  JSON.constructor                                                         => ok: undefined undefined
+  Math.constructor                                                         => ok: undefined undefined
+  Number.constructor                                                       => ok: undefined undefined
+  (function* () {}).constructor                                            => ok: undefined undefined
+  (async function () {}).constructor                                       => ok: undefined undefined
+  (async function* () {}).constructor                                      => ok: undefined undefined
+  Object.getOwnPropertySymbols                                             => ok: undefined undefined
+  typeof [].values                                                         => ok: string "undefined"
+  typeof [].keys                                                           => ok: string "undefined"
+  typeof [].entries                                                        => ok: string "undefined"
+  typeof Object.getOwnPropertyNames                                        => ok: string "function"
+  typeof Object.defineProperty                                             => ok: string "function"
+  typeof Object.freeze                                                     => ok: string "function"
+  typeof Object.setPrototypeOf                                             => ok: string "function"
+  typeof Object.create                                                     => ok: string "function"
+  typeof JSON.stringify                                                    => ok: string "function"
+  typeof [].map                                                            => ok: string "function"
+  typeof [].push                                                           => ok: string "function"
+  [...[1, 2]] (the iterator of the array still works)                      => ok: array(2)
+  Object.isFrozen((function* () {}))                                       => ok: boolean false
+
+## Q2b the same, through a sloppy function (the paper is evaluated strict; this is the worst case)
+  (function () { return this; })()  is the global proxy                                            => ok: object
+  (function () { return this; })().constructor                                                     => ok: undefined undefined
+  (function () { return this; })().constructor.constructor("return typeof process")()              => throws TypeError: Cannot read properties of undefined (reading 'constructor')
+  Object.getPrototypeOf((function () { return this; })()).constructor                              => ok: undefined undefined
+  Object.getPrototypeOf(Object.getPrototypeOf((function () { return this; })()))                   => ok: object
+  (function () { return this; })().__proto__                                                       => ok: object
+  Object.getOwnPropertyNames((function () { return this; })())                                     => ok: array(11)
+  (function () { return this; })().eval                                                            => ok: undefined undefined
+  (function () { 'use strict'; return this; })()                                                   => ok: undefined undefined
+
+## Q2c the host side of the context object: what the host sees on the sandbox
+  null-prototype sandbox: own names = ["paper"]; prototype = null
+
+## Q2d for comparison: a context made on a plain { } object, and the initialisation run as above
+  (function () { return this; })()  is the global proxy                                            => ok: object
+  (function () { return this; })().constructor                                                     => ok: function
+  (function () { return this; })().constructor.constructor("return typeof process")()              => ok: string "object"
+  Object.getPrototypeOf((function () { return this; })()).constructor                              => ok: undefined undefined
+  Object.getPrototypeOf(Object.getPrototypeOf((function () { return this; })()))                   => ok: object
+  (function () { return this; })().__proto__                                                       => ok: object
+  Object.getOwnPropertyNames((function () { return this; })())                                     => ok: array(11)
+  (function () { return this; })().eval                                                            => ok: undefined undefined
+  plain sandbox: own names on the host side = ["paper"]
+
+## Q2e dynamic import() from inside the realm
+  [afterEvaluate] rejected: TypeError: A dynamic import callback was not specified.
+  [plain] rejected: TypeError: A dynamic import callback was not specified.
+
+## Q2f the chain above the realm's global object, from a sloppy function (the host says which functions these are)
+  [null-prototype sandbox]
+    level:0,ownNames:[Object,Array,Number,Infinity,NaN,undefined,Boolean,String,JSON,Math,paper,__importResult],isArray:false,isFrozen:false,about:null
+    level:1,ownNames:[constructor],isArray:false,isFrozen:false,about:null
+    level:2,ownNames:[constructor,__defineGetter__,__defineSetter__,hasOwnProperty,__lookupGetter__,__lookupSetter__,isPrototypeOf,propertyIsEnumerable,toString,valueOf,__proto__,toLocaleString],isArray:false,isFrozen:true,about:null
+    level:above the last,ownNames:null
+  [plain { } sandbox]
+    level 0 | own names ["Object","Array","Number","Infinity","NaN","undefined","Boolean","String","JSON","Math","paper","__importResult"] | isArray false | isFrozen false | constructor = a FUNCTION: the host's Object | constructor.constructor = a FUNCTION: Function of neither realm's Object nor Array | the constructor function: {"length":1,"ownNames":["length","name","prototype","assign","getOwnPropertyDescriptor","getOwnPropertyDescriptors","getOwnPropertyNames","getOwnPropertySymbols","hasOwn","is","preventExtensions","seal","create","defineProperties","defineProperty","freeze","getPrototypeOf","setPrototypeOf","isExtensible","isFrozen","isSealed","keys","entries","fromEntries","values","groupBy"],"prototypeIsRealmObjectPrototype":false,"prototypeIsRealmArrayPrototype":false,"source":"function Object() { [native code] }"}
+    level:1,ownNames:[constructor],isArray:false,isFrozen:false,about:null
+    level:2,ownNames:[constructor,__defineGetter__,__defineSetter__,hasOwnProperty,__lookupGetter__,__lookupSetter__,isPrototypeOf,propertyIsEnumerable,toString,valueOf,__proto__,toLocaleString],isArray:false,isFrozen:true,about:null
+    level:above the last,ownNames:null
+
+## Q2g names that are not own properties of the global object: can the realm still resolve them?
+  Temporal:undefined  ShadowRealm:undefined  performance:undefined  fetch:undefined  crypto:undefined  setImmediate:undefined  setInterval:undefined  URLSearchParams:undefined  TextDecoder:undefined  AbortController:undefined  Event:undefined  DOMException:undefined  Response:undefined  navigator:undefined  atob:undefined  reportError:undefined  Iterator:undefined  DisposableStack:undefined  console:undefined
+
+## Q2h the paper's own code (strict, inside the function the facility evaluates it in): can it obtain the global object?
+  top-level this                      => ok: undefined undefined
+  typeof this                         => ok: string "undefined"
+  (function () { return this; })()   => ok: undefined undefined
+  (() => this)()                     => ok: undefined undefined
+  typeof globalThis                   => ok: string "undefined"
+  this.constructor                    => ok: undefined undefined
+  global object's own constructor, from outside the paper (sloppy run): ok: undefined undefined | init log: globalConstructorSilenced = silenced
+
+## Q2i what the function wrapper is worth: the paper written as a strict Script WITHOUT it, top-level this being the global object
+  [null-prototype sandbox] this.constructor.constructor("return typeof process")()  => throws TypeError: Cannot read properties of undefined (reading 'constructor')
+  [plain { } sandbox] this.constructor.constructor("return typeof process")()  => ok: string "object"
+
+## Q3 after globalThis.eval is deleted, a direct call of eval
+  strict: eval("1 + 1")            => throws ReferenceError: eval is not defined
+  sloppy: eval("1 + 1")            => throws ReferenceError: eval is not defined
+  strict: var f = eval              => throws ReferenceError: eval is not defined
+  strict: Function("return 1")()   => throws ReferenceError: Function is not defined
+
+## Q4 after the freeze, a write to Object.prototype
+  strict: Object.prototype.x = 1                         => throws TypeError: Cannot add property x, object is not extensible
+  strict: Object.defineProperty(Object.prototype, "y", { value: 1 }) => throws TypeError: Cannot define property y, object is not extensible
+  strict: ("x" in {})                                    => ok: boolean false
+  sloppy: Object.prototype.x = 1; ("x" in {})            => ok: boolean false
+  sloppy: Array.prototype.push = 1; typeof [].push         => ok: string "function"
+  strict: delete Object.prototype.hasOwnProperty          => throws TypeError: Cannot delete property 'hasOwnProperty' of [object Object]
+
+## Q5 an array and an object made in the realm, read by the host
+  host Array.isArray(array)                       = true
+  host Object.getPrototypeOf(array) === the realm's Array.prototype kept at initialisation = true
+  host Object.getPrototypeOf(array) === host Array.prototype                        = false
+  array instanceof Array (host)                                                 = false
+  host JSON.stringify(array)                                                    = [1,"a",null,{"b":2},[3]]
+  host JSON.stringify(object)                                                   = {"a":1,"g":7}
+  host JSON.stringify({ array, object: paper.object })                          = {"array":[1,"a",null,{"b":2},[3]],"object":{"a":1,"g":7}}
+  host JSON.parse(JSON.stringify(array)) deep-equals                             = true
+  host Array.prototype.slice.call(array)                                        = [1,"a",null,{"b":2},[3]] (prototype of the slice is host Array.prototype: true)
+  host structuredClone(array)                                                   = [1,"a",null,{"b":2},[3]]
+  host [...array]                                                               = [1,"a",null,{"b":2},[3]]
+  host array.map(x => x)                                                        = [1,"a",null,{"b":2},[3]]
+  host Object.getPrototypeOf(object) === the realm's Object.prototype kept      = true
+  host Reflect.ownKeys(object)                                                  = ["a","g"]
+  host types.isProxy(array), isProxy(object)                                    = false, false
+  host Object.isFrozen(frozen)                                                  = true
+  host Object.prototype.toString.call(object)                                   = [object Object]
+  paper itself: prototype is the realm's Object.prototype                       = true
+
+## Q6 values that can still be made inside the realm, their prototype set to the realm's Object.prototype
+   columns: made? | passes the prototype rule | own keys | predicates of node:util types that return true
+   predicates tried (43): isArgumentsObject isArrayBuffer isAsyncFunction isBigIntObject isBooleanObject isDate isExternal isGeneratorFunction isGeneratorObject isMap isMapIterator isModuleNamespaceObject isNativeError isNumberObject isPromise isProxy isRegExp isSet isSetIterator isSharedArrayBuffer isStringObject isSymbolObject isWeakMap isWeakSet isAnyArrayBuffer isBoxedPrimitive isArrayBufferView isDataView isTypedArray isUint8Array isUint8ClampedArray isUint16Array isUint32Array isInt8Array isInt16Array isInt32Array isFloat16Array isFloat32Array isFloat64Array isBigInt64Array isBigUint64Array isKeyObject isCryptoKey
+  boxed Number: Object(1)
+      typeof object | prototype rule true | own keys [] | named by: isNumberObject, isBoxedPrimitive
+  boxed String: Object("a")
+      typeof object | prototype rule true | own keys ["0","length"] | named by: isStringObject, isBoxedPrimitive
+  boxed Boolean: Object(true)
+      typeof object | prototype rule true | own keys [] | named by: isBooleanObject, isBoxedPrimitive
+  new Number(1)
+      typeof object | prototype rule true | own keys [] | named by: isNumberObject, isBoxedPrimitive
+  array iterator: [1].values()
+      NOT MADE: TypeError: [1].values is not a function
+  array iterator: [1].keys()
+      NOT MADE: TypeError: [1].keys is not a function
+  array iterator: [1].entries()
+      NOT MADE: TypeError: [1].entries is not a function
+  generator object
+      typeof object | prototype rule true | own keys [] | named by: isGeneratorObject
+  async generator object
+      typeof object | prototype rule true | own keys [] | named by: isGeneratorObject
+  promise: (async function () {})()
+      typeof object | prototype rule true | own keys [] | named by: isPromise
+  arguments object (strict function)
+      typeof object | prototype rule true | own keys ["0","length","callee",null] | named by: isArgumentsObject
+  Error instance (a caught TypeError)
+      typeof object | prototype rule true | own keys ["stack","message"] | named by: isNativeError
+  function object
+      typeof function | prototype rule true | own keys ["length","name","prototype"] | named by: NONE
+  Object.create(null)
+      typeof object | prototype rule true | own keys [] | named by: NONE
+  ordinary object
+      typeof object | prototype rule true | own keys ["a"] | named by: NONE
+  ordinary array
+      typeof object | prototype rule true | own keys ["0","length"] | named by: NONE
+  Object.prototype itself
+      typeof object | prototype rule false (Object.setPrototypeOf to the realm's Object.prototype throws: TypeError: Immutable prototype object 'Object.prototype' cannot have their prototype set) | own keys ["constructor","__defineGetter__","__defineSetter__","hasOwnProperty","__lookupGetter__","__lookupSetter__","isPrototypeOf","propertyIsEnumerable","toString","valueOf","__proto__","toLocaleString"] | named by: NONE
+  Array.prototype itself
+      typeof object | prototype rule true | own keys ["length","constructor","at","concat","copyWithin","fill","find","findIndex","findLast","findLastIndex","lastIndexOf","pop","push","reverse","shift","unshift","slice","sort","splice","includes","indexOf","join","keys","entries","values","forEach","filter","flat","flatMap","map","every","some","reduce","reduceRight","toReversed","toSorted","toSpliced","with","toLocaleString","toString",null,null] | named by: NONE
+  Math
+      typeof object | prototype rule true | own keys ["abs","acos","acosh","asin","asinh","atan","atanh","atan2","ceil","cbrt","expm1","clz32","cos","cosh","exp","floor","fround","hypot","imul","log","log1p","log2","log10","max","min","pow","random","round","sign","sin","sinh","sqrt","tan","tanh","trunc","E","LN10","LN2","LOG10E","LOG2E","PI","SQRT1_2","SQRT2","f16round",null] | named by: NONE
+  bigint 1n
+      typeof bigint | prototype rule false | own keys throws TypeError | named by: NONE
+  class instance with a private field (class syntax; the source scanner is not applied here)
+      typeof object | prototype rule true | own keys ["x"] | named by: NONE
+  class instance without fields (class syntax; the source scanner is not applied here)
+      typeof object | prototype rule true | own keys ["a"] | named by: NONE
+  new Map([["x", 1]])
+      NOT MADE: ReferenceError: Map is not defined
+  new WeakMap()
+      NOT MADE: ReferenceError: WeakMap is not defined
+  new Proxy({}, {})
+      NOT MADE: ReferenceError: Proxy is not defined
+  Symbol("s")
+      NOT MADE: ReferenceError: Symbol is not defined
+  new WebAssembly.Global({ value: "i32", mutable: true }, 1)
+      NOT MADE: ReferenceError: WebAssembly is not defined
+  Promise.resolve(1)
+      NOT MADE: ReferenceError: Promise is not defined
+  new Date()
+      NOT MADE: ReferenceError: Date is not defined
+  new Uint8Array(1)
+      NOT MADE: ReferenceError: Uint8Array is not defined
+  Object.getOwnPropertySymbols(Object.prototype)
+      NOT MADE: TypeError: Object.getOwnPropertySymbols is not a function
+  eval("({})")
+      NOT MADE: ReferenceError: eval is not defined
+  Function("return {}")()
+      NOT MADE: ReferenceError: Function is not defined
+
+## Q7 microtasks the paper starts: when do they run
+  [microtaskMode afterEvaluate] paper.later read at once after the evaluation = 1; read after the host yielded once = 1
+  [default microtask mode] paper.later read at once after the evaluation = 0; read after the host yielded once = 1
+
+## Q8 what bounds the evaluation
+  an endless loop with { timeout: 200 }: Error: Script execution timed out after 200ms
+  strict: an assignment to an undeclared name: ReferenceError: notDeclared is not defined
+  a leading hashbang line inside the strict function: SyntaxError: Invalid or unexpected token
+  a paper that uses Map: ReferenceError: Map is not defined
+  a paper that leaves paper undefined: reading it gives undefined undefined (no exception, so the facility must test for it)

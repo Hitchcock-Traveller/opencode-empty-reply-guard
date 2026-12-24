@@ -1,0 +1,41 @@
+[
+ {
+  "kind": "SIGNOFF",
+  "header": "",
+  "fields": {
+   "text": "object"
+  }
+ },
+ {
+  "kind": "VOTE_A3",
+  "header": "",
+  "fields": {
+   "text": "keep"
+  }
+ },
+ {
+  "kind": "NOTE",
+  "header": "",
+  "fields": {
+   "text": "A3’s keep rule is conservative, but two paper/canonicalisation rules can mechanically fail a conforming plugin."
+  }
+ },
+ {
+  "kind": "OBJECTION",
+  "header": "B3",
+  "fields": {
+   "reason": "B3 treats every message lacking a string `info.id` as keep-only, although A3 does not make that condition unclassifiable. This directly contradicts R1 for an id-less empty assistant message.",
+   "counterexample": "In an otherwise valid paper: `messages=[{\"info\":{\"role\":\"assistant\"},\"parts\":[]}]`. B3 requires `expected=[{\"id\":null,\"action\":\"keep\"}]`. A3–A5 require removal. C4 therefore retains the snapshot; the conforming result `[]` FAILS, while a no-op passes this case.",
+   "required_change": "Use `id:null` when no string `info.id` exists, but mandate `keep` only for A3-unclassifiable messages. Extend B4’s action and `sent_parts` rules to classifiable id-less assistant messages, allowing `remove` and `trim`."
+  }
+ },
+ {
+  "kind": "OBJECTION",
+  "header": "B4",
+  "fields": {
+   "reason": "A valid `trim` entry cannot identify a retained part lacking a string id. C4 consequently omits that part from its canonical result and rejects the contract-conforming output.",
+   "counterexample": "Use one message with `info={\"id\":\"a\",\"role\":\"assistant\"}` and parts `[{\"id\":\"s1\",\"type\":\"step-start\"},{\"id\":\"f1\",\"type\":\"step-finish\"},{\"id\":\"s2\",\"type\":\"step-start\"},{\"type\":\"text\",\"text\":\"x\"},{\"id\":\"f2\",\"type\":\"step-finish\"}]`. B4 admits `action:\"trim\", sent_parts:[\"s2\",\"f2\"]`. R2 retains `s2`, the anonymous text part, and `f2`; C4 retains only `s2`,`f2`, so the correct plugin FAILS.",
+   "required_change": "Conservatively, make a `trim` entry INVALID unless every part of that message is an object with a string `id`; retain the existing case-wide uniqueness requirement."
+  }
+ }
+]

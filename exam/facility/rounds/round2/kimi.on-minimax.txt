@@ -1,0 +1,108 @@
+VOTE minimax:contract:C1
+decision: reject
+reason: Counterexample: in the supplied CASE, neither part satisfies a content-bearing clause, and file is not unknown because it appears in the table. §3 therefore requires remove. The descriptive table entry does not create an additional positive classification.
+END
+
+VOTE minimax:contract:C2
+decision: reject
+reason: Counterexample: an assistant message with summary true and parts [] must be kept under R3, which explicitly applies even when empty. Removing it violates normative §3; §1 background cannot override that exception.
+END
+
+VOTE minimax:contract:C3
+decision: accept
+reason: The CASE is traversable, and p2 is expressly never content-bearing. Thus the first step is empty and §3 requires trim. If §4.1 is read as blanket keep for this readable input, it conflicts with §3 and must be narrowed as proposed.
+END
+
+VOTE minimax:contract:C4
+decision: reject
+reason: Counterexample: for the supplied non-array parts, traversal is impossible, so R4 expressly requires leaving the message unchanged and §4.1 requires keep. Removing it violates both rules. §1 states the motivation, not an override of normative §3.
+END
+
+VOTE minimax:contract:C5
+decision: reject
+reason: Counterexample: with a frozen outer array, a plugin can catch the failed mutation, leave everything unchanged, and return normally. That satisfies R4's unhandleable-input fallback and never-throw requirement; the CASE does not prove an unsatisfiable contract.
+END
+
+VOTE minimax:grader:G1
+decision: accept
+reason: A no-op production hook plus a correct __test helper makes the grader certify a plugin that changes nothing in opencode. Awaiting an async helper also does not repair that path mismatch. The production hook must be exercised.
+END
+
+VOTE minimax:grader:G2
+decision: accept
+reason: Reversing u1, a1, u2 preserves every original object and every message body, so all membership and per-message checks can pass while R4 is violated. Exact final length and identity order are required.
+END
+
+VOTE minimax:grader:G3
+decision: accept
+reason: In the CASE, changing t1.text leaves the required ids intact; skipping the deep comparison for trim therefore prints PASS despite R2's unchanged-parts requirement. Cloning also erases the very frozen and accessor conditions under test.
+END
+
+VOTE minimax:grader:G4
+decision: accept
+reason: Both supplied messages are correctly retained and unchanged, yet null sent values cannot equal the required empty lists. This rejects valid behavior, and the selftest entrenches omission despite §4.1 requiring sent_parts for keep.
+END
+
+VOTE minimax:grader:G5
+decision: accept
+reason: An empty or unalignable paper can yield zero failed case results and exit 0. That certifies without executing the required exam. Paper validity must gate plugin loading and the final status, as proposed.
+END
+
+VOTE minimax:validation:V1
+decision: accept
+reason: The one-case paper is nonempty and therefore passes the quoted check, directly violating the explicit minimum of 30. The proposed length check is sufficient for this defect.
+END
+
+VOTE minimax:validation:V2
+decision: accept
+reason: The null CASE bypasses action and sent_parts validation, so remove is admitted despite the mandatory keep. Require id null, keep, and sent_parts []; readable classifiable bad parts remain governed by §3 rather than this branch.
+END
+
+VOTE minimax:validation:V3
+decision: accept
+reason: U+FEFF is removed by JavaScript trim but retained by Python strip. The supplied healthy session consequently has an empty step yet passes validation. The explicit character set matches the contract and fixes both text and reasoning.
+END
+
+VOTE minimax:validation:V4
+decision: modify
+reason: The zero-part step counterexample is valid, but the proposed fragment omits ordinary accumulation, finalization, and the return. Use the complete step splitter below so only a nonexistent implicit prefix is ignored.
+revised:
+def _has_empty_step(parts):
+    steps = []
+    current = []
+    seen = False
+    for part in parts:
+        if isinstance(part, dict) and part.get('type') == 'step-start':
+            if seen or current:
+                steps.append(current)
+            current = []
+            seen = True
+        else:
+            current.append(part)
+    if seen or current:
+        steps.append(current)
+    return any(
+        not any(is_content(part) for part in step)
+        for step in steps
+    )
+END
+
+VOTE minimax:live:L1
+decision: accept
+reason: An info containing summary true violates the live schema, yet materialise can erase that evidence before any validation. The resulting database run cannot make the paper admissible. Validation must precede writes and model execution.
+END
+
+VOTE minimax:live:L2
+decision: accept
+reason: A comma-only model argument produces zero iterations and zero recorded failures, so return 0 certifies no evidence. Requiring nonempty models and exactly three completed runs per model closes that false PASS.
+END
+
+VOTE minimax:live:L3
+decision: accept
+reason: The described poisoned result can pass while error still records the provider rejection, a direct false PASS. Missing models and setup failures also are not plugin failures. The stricter predicate and INCONCLUSIVE state are necessary.
+END
+
+VOTE minimax:live:L4
+decision: accept
+reason: A kept session collides on the next invocation, and an absent log raises before cleanup; both scenarios leave stale database state. Missing logs represent zero observed fixes, while finally cleanup and unique session ids remove the fragility.
+END

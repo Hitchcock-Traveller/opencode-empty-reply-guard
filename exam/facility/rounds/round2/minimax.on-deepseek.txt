@@ -1,0 +1,160 @@
+VOTE deepseek:contract:C1
+decision: reject
+reason: For signature:'', the parenthetical is satisfied and expected is keep; no attached component is shown to choose remove. The claimed ambiguity has no reproducible wrong verdict.
+END
+
+VOTE deepseek:contract:C2
+decision: accept
+reason: parts:null is malformed and cannot be iterated as a parts list; R4 supplies the conservative unchanged result. Defining emptiness through Array.isArray removes the R1 ambiguity.
+END
+
+VOTE deepseek:contract:C3
+decision: modify
+reason: The conflict is real, but section 3 expressly classifies missing and non-string types as never content-bearing. Since section 3 is normative, the blank implicit step is removed.
+revised: Section 3 controls. Non-object parts and objects with missing or non-string type are never content-bearing and participate in step classification. Apply R1 and R2 normally. For the filed case, expected is remove. Narrow section 4.1's malformed-keep sentence to messages whose shape cannot be classified.
+END
+
+VOTE deepseek:contract:C4
+decision: modify
+reason: A frozen nested object can be replaced inside a mutable messages array, so the stated impossibility is false. Precedence must cover only mutations that cannot be effected in place.
+revised: If the required result cannot be effected by mutating the supplied messages array or nested parts without throwing, R4 retains the affected message and processing continues. Replacing an element in a mutable outer array is allowed; identity is not contractual. A frozen outer array prevents removal but not otherwise possible nested trimming.
+END
+
+VOTE deepseek:contract:C5
+decision: modify
+reason: The null-entry case is valid, but a shared frozen container makes the per-message rule incomplete. Define the unchanged unit per item and continue every operation that remains possible.
+revised: R4's unchanged unit is one item. Retain an unclassifiable entry and process every other entry under R1 through R3. If a shared container makes one required operation impossible, retain only the affected message and continue with operations that remain possible.
+END
+
+VOTE deepseek:grader:G1
+decision: modify
+reason: The defect is valid, but whole-message equality against the original is impossible for every real trim. Compare against a canonical message containing exactly the expected retained original parts.
+revised: const canonical = structuredClone(original); canonical.parts = expected.sent_parts.map(id => original.parts.find(part => part.id === id)); if (canonical.parts.some(part => part === undefined) || stable(actualMessage) !== stable(canonical)) report a retained-part or message mutation.
+END
+
+VOTE deepseek:grader:G2
+decision: modify
+reason: The swap is a valid counterexample, but indexOf(original) adds an uncontracted identity requirement. Compare the complete post-array to its canonical expected sequence.
+revised: Build canonical in input order: omit remove entries, clone keep entries, and clone trim entries with exactly their expected original parts. Require stable(messages) === stable(canonical). Do not use indexOf or object identity for presence, action, or order.
+END
+
+VOTE deepseek:grader:G3
+decision: accept
+reason: A kept null entry has no reportable parts, so [] is the consistent sent_parts value. Returning null makes a contract-valid malformed case fail.
+END
+
+VOTE deepseek:grader:G4
+decision: accept
+reason: An all-ungradeable paper produces no evidence and must not yield success. Any ungradeable case makes the paper inadmissible, so the grader should return a distinct nonzero status.
+END
+
+VOTE deepseek:grader:G5
+decision: accept
+reason: [] is a valid messages array, and running it checks the no-throw rule. The ordinary loop and canonical comparison handle zero entries without an ungradeable guard.
+END
+
+VOTE deepseek:validation:V1
+decision: accept
+reason: The brief requires at least 30 unit cases. One case plus live sessions is not an admissible paper and must be rejected before grading.
+END
+
+VOTE deepseek:validation:V2
+decision: accept
+reason: JSON permits null in live_sessions. Validation must return an error rather than aborting, otherwise one malformed entry prevents review of the remaining paper.
+END
+
+VOTE deepseek:validation:V3
+decision: reject
+reason: The brief's poison-leading-aborted-step contains step-start, blank reasoning, then another step-start without step-finish. The proposed rule rejects the brief's own valid poisoned example.
+END
+
+VOTE deepseek:validation:V4
+decision: modify
+reason: The mismatch is real, but JS-equivalent is too vague. Enumerate ECMAScript WhiteSpace and LineTerminator code points; Python strip also differs on other controls.
+revised: JS_TRIM_CHARS = ''.join(chr(c) for c in (0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680, *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF))
+def js_nonblank(value):
+    return bool(value.strip(JS_TRIM_CHARS))
+Use js_nonblank in every text and reasoning-text branch after confirming value is a string.
+END
+
+VOTE deepseek:live:L1
+decision: accept
+reason: With [] no session runs, yet success is indistinguishable from three successful sessions. The validator must gate materialisation, and zero executed runs must fail.
+END
+
+VOTE deepseek:live:L2
+decision: accept
+reason: The deterministic primary key makes --keep followed by a normal rerun fail before any model call. A per-run nonce preserves rerunnability while keeping old sessions inspectable.
+END
+
+VOTE deepseek:live:L3
+decision: accept
+reason: An empty model list executes no live exam, so exit zero is a false pass. Reject the invocation before materialisation.
+END
+
+ISSUE S6
+severity: gap
+where: Round-2 record, secretary observation O6
+what: No O6 text is present, so its claim and counterexample cannot be reproduced or voted on.
+counterexample:
+  supplied record: exam_brief and deepseek issues C1 through L3 only
+  expected: verbatim O6 with location, input, expected result, current result, and proposed resolution
+  current: O6 is absent
+proposed_fix: The secretary shall append verbatim O6 and reproduce it mechanically. No clause based on O6 is adopted meanwhile.
+END
+
+ISSUE S7
+severity: gap
+where: Round-2 record, secretary observation O7
+what: No O7 text is present, so its claim and counterexample cannot be reproduced or voted on.
+counterexample:
+  supplied record: exam_brief and deepseek issues C1 through L3 only
+  expected: verbatim O7 with location, input, expected result, current result, and proposed resolution
+  current: O7 is absent
+proposed_fix: The secretary shall append verbatim O7 and reproduce it mechanically. No clause based on O7 is adopted meanwhile.
+END
+
+ISSUE S8
+severity: gap
+where: Round-2 record, secretary observation O8
+what: No O8 text is present, so its claim and counterexample cannot be reproduced or voted on.
+counterexample:
+  supplied record: exam_brief and deepseek issues C1 through L3 only
+  expected: verbatim O8 with location, input, expected result, current result, and proposed resolution
+  current: O8 is absent
+proposed_fix: The secretary shall append verbatim O8 and reproduce it mechanically. No clause based on O8 is adopted meanwhile.
+END
+
+ISSUE board:grader:G6
+severity: bug
+where: gradeCase, retained-message lookup
+what: The grader equates replacement with removal, although keep is defined by deep equality and in-place replacement is permitted.
+counterexample:
+  messages: [{ info: {id:'u1', role:'user'}, parts:[{id:'p1', type:'text', text:'hi'}] }]
+  plugin: messages[0] = structuredClone(messages[0])
+  expected: [{id:'u1', action:'keep', sent_parts:['p1']}]
+  current: indexOf(original) is -1, so gradeCase reports remove
+proposed_fix: Grade the complete post-array against a canonical expected array; never use object identity to classify presence, order, or trim.
+END
+
+ISSUE board:grader:G7
+severity: gap
+where: JSON paper format and fixture loader
+what: Required frozen and throwing-accessor cases cannot be represented in JSON, leaving R4's no-throw behavior outside the exam.
+counterexample:
+  runtime fixture: messages = Object.freeze([{info:{id:'a1', role:'assistant'}, parts:[]}])
+  expected: no throw and unchanged
+  current: no admissible JSON paper can encode Object.freeze or a throwing getter
+proposed_fix: Add validated declarative JSON operations for freezing objects and installing throwing getters, with selftests; otherwise remove these cases from required coverage.
+END
+
+ISSUE board:validation:V5
+severity: gap
+where: paper schema, sent_parts for malformed parts
+what: The brief requires non-object parts and unique ids for every part; a retained malformed part has no permitted sent_parts token.
+counterexample:
+  messages: [{info:{id:'u1', role:'user'}, parts:[null, {id:'p1', type:'text', text:'hi'}]}]
+  expected: keep, with null and p1 both retained
+  current: no legal sent_parts encoding exists; null is authorized only for a missing message id
+proposed_fix: For a part without a usable id, use the token {missing_at:original_index}. Validate and match that token positionally in both paper validation and grading.
+END

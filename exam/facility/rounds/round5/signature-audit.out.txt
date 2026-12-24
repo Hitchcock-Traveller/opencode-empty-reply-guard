@@ -1,0 +1,275 @@
+=== LIST: pairs of values that differ; same(v3) = the signatures of v3 are alike; same(v4) = alike under section J.4 ===
+id   | same(v3) | same(v4) | unsupported by J.5 | verdict | what differs
+E01  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | object identity: two equal objects
+E02  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | key order of an object
+E03  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | key order of the part's own keys
+E04  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | frozen object / ordinary object
+E05  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | writable / non-writable data property
+E06  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | ordinary / sealed object
+E07  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | ordinary / non-extensible object
+E08  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | ordinary / frozen array
+E09  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | writable / non-writable array length
+E10  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | the whole case frozen (array, message, parts, part) / not
+E11  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | prototype Object.prototype / null
+E12  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | a stable getter / another stable getter with the same result
+E13  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | a setter / another setter (the getter is the same result)
+E14  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | throws TypeError("x") / throws {name, message} equal to it
+E15  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | throws the string "a" / throws the string "b"
+E16  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | an accessor that is configurable / the same accessor non-configurable
+E17  | true     | true     | no                                                 | acceptable equivalence (listed in J.5) | insertion order of an array's rest keys
+D01  | false    | false    | no                                                 | distinguished since v3                 | data property 1 / getter that returns 1
+D02  | false    | false    | no                                                 | distinguished since v3                 | array [hole,1] / [undefined,1]
+D03  | false    | false    | no                                                 | distinguished since v3                 | key absent / key whose value is undefined
+D04  | false    | false    | no                                                 | distinguished since v3                 | enumerable / non-enumerable object key
+D05  | false    | false    | no                                                 | distinguished since v3                 | array with own key note=1 / without
+D06  | false    | false    | no                                                 | distinguished since v3                 | array rest key enumerable / non-enumerable
+D07  | false    | false    | no                                                 | distinguished since v3                 | array with own key "01" / without (not an index)
+D08  | false    | false    | no                                                 | distinguished since v3                 | array with own key "4294967295" / without (not an index)
+D09  | false    | false    | no                                                 | distinguished since v3                 | NaN / 0
+D10  | false    | false    | no                                                 | distinguished since v3                 | NaN / the string "NaN"
+D11  | false    | false    | no                                                 | distinguished since v3                 | -0 / 0
+D12  | false    | false    | no                                                 | distinguished since v3                 | -0 / the string "0"
+D13  | false    | false    | no                                                 | distinguished since v3                 | the number 1 / the string "1"
+D14  | false    | false    | no                                                 | distinguished since v3                 | the number 1 / the bigint 1n
+D15  | false    | false    | no                                                 | distinguished since v3                 | 1n / 2n
+D16  | false    | false    | no                                                 | distinguished since v3                 | 9007199254740993n / 9007199254740992n
+D17  | false    | false    | no                                                 | distinguished since v3                 | 2n**70n / the number 2**70
+D18  | false    | false    | no                                                 | distinguished since v3                 | string "\uD800" / "\uDC00" (lone surrogates)
+D19  | false    | false    | no                                                 | distinguished since v3                 | string "\uD800" / "\uD800\uDC00" (lone high surrogate / one astral character)
+D20  | false    | false    | no                                                 | distinguished since v3                 | string "\uDC00\uD800" / "\uD800\uDC00"
+D21  | false    | false    | no                                                 | distinguished since v3                 | string "\uD800" / "\uFFFD"
+D22  | false    | false    | no                                                 | distinguished since v3                 | string "\uD83D\uDE00" / "\uFFFD\uFFFD"
+D23  | false    | false    | no                                                 | distinguished since v3                 | a part that refers to itself / a copy that refers to the original
+D24  | false    | false    | no                                                 | distinguished since v3                 | a child cycle aimed at the part / aimed at the child
+D25  | false    | false    | no                                                 | distinguished since v3                 | setter only / data property undefined
+D26  | false    | false    | no                                                 | distinguished since v3                 | an accessor that throws / one that returns
+D27  | false    | false    | no                                                 | distinguished since v3                 | array [hole] / [getter that returns undefined]
+D28  | false    | false    | no                                                 | distinguished since v3                 | array rest key absent / present with undefined
+D29  | false    | false    | no                                                 | distinguished since v3                 | the number 1 / the boolean true
+D30  | false    | false    | no                                                 | distinguished since v3                 | Infinity / 1e308
+D31  | false    | false    | no                                                 | distinguished since v3                 | NaN / Infinity
+D32  | false    | false    | no                                                 | distinguished since v3                 | 0.1+0.2 / 0.3
+D33  | false    | false    | no                                                 | distinguished since v3                 | 5e-324 / 0
+D34  | false    | false    | no                                                 | distinguished since v3                 | Number.MAX_SAFE_INTEGER / 2**53
+D35  | false    | false    | no                                                 | distinguished since v3                 | the empty string / a string of one NUL
+D36  | false    | false    | no                                                 | distinguished since v3                 | string in NFC / in NFD
+D37  | false    | false    | no                                                 | distinguished since v3                 | throws TypeError("x") / throws RangeError("x")
+D38  | false    | false    | no                                                 | distinguished since v3                 | throws TypeError("x") / throws TypeError("y")
+D39  | false    | false    | no                                                 | distinguished since v3                 | undefined / null
+D40  | false    | false    | no                                                 | distinguished since v3                 | the array [1] / the object {0:1}
+D41  | false    | false    | no                                                 | distinguished since v3                 | own key "__proto__" absent / present
+D42  | false    | false    | yes: first signed in full under m0/part0, reached again under m0/message | distinguished since v3                 | a cycle aimed at the message / aimed at its part
+D43  | false    | false    | no                                                 | distinguished since v3                 | array of length 1 with a hole / the empty array
+D44  | false    | false    | no                                                 | distinguished since v3                 | array [hole] / [getter that throws]
+D45  | false    | false    | yes: holds a symbol key                            | distinguished since v3                 | the value under a symbol key: 1 / 2
+D46  | false    | false    | no                                                 | distinguished since v3                 | non-writable and enumerable / non-writable and non-enumerable data property
+D47  | false    | false    | no                                                 | distinguished since v3                 | own key "\uD800" / own key "\uDC00" (keys with a lone surrogate)
+D48  | false    | false    | no                                                 | distinguished since v3                 | own key "" (the empty string) absent / present
+D49  | false    | false    | no                                                 | distinguished since v3                 | non-enumerable accessor that returns 1 / non-enumerable data property 1
+D50  | false    | false    | no                                                 | distinguished since v3                 | array slot: a hole / a setter-only accessor
+U01  | true     | true     | yes: holds a function                              | unsupported under v4                   | a function f1 / a function f2
+U02  | true     | true     | yes: holds an object whose prototype is neither Object.prototype nor null | unsupported under v4                   | a Map with one entry / another Map
+U03  | false    | false    | yes: holds an object whose prototype is neither Object.prototype nor null | distinguished since v3                 | an instance of a class / another instance
+U04  | false    | false    | yes: holds a Proxy                                 | distinguished since v3                 | a Proxy / another Proxy
+U05  | true     | true     | yes: holds an array whose prototype is not Array.prototype | unsupported under v4                   | an array / the array with its prototype switched to null
+U06  | true     | true     | yes: holds an object whose prototype is neither Object.prototype nor null | unsupported under v4                   | an ordinary object / an object whose prototype is Array.prototype
+U07  | true     | true     | yes: holds an object whose prototype is neither Object.prototype nor null | unsupported under v4                   | a getter that returns a Map / one that returns another Map
+U08  | true     | true     | yes: holds an object whose prototype is neither Object.prototype nor null | unsupported under v4                   | a boxed Boolean / the boxed Boolean with another value
+U09  | false    | false    | yes: holds an object whose prototype is neither Object.prototype nor null | distinguished since v3                 | a boxed Number / the number
+U10  | true     | false    | yes: holds an accessor property with neither a getter nor a setter | distinguished by v4                    | an accessor property with neither a getter nor a setter / a setter-only accessor
+V01  | true     | true     | yes: holds a symbol as a value                     | unsupported under v4                   | Symbol("x") / another Symbol("x") as a value
+V02  | true     | true     | yes: holds a symbol key                            | unsupported under v4                   | key Symbol("k") / another Symbol("k"), same value
+V03  | true     | true     | yes: holds a symbol key                            | unsupported under v4                   | key Symbol("k") / the string key "Symbol(k)" on a part whose only other key is "ID" (both keys sort last)
+V04  | true     | true     | yes: holds a symbol as a value                     | unsupported under v4                   | Symbol.for("a") / Symbol.for("b") as a value
+V05  | true     | false    | no                                                 | distinguished by v4                    | one object under a and b of a part / two equal copies
+V06  | true     | false    | no                                                 | distinguished by v4                    | one object under x and y of the message (outside parts) / two equal copies
+V07  | true     | true     | yes: first signed in full under m0/part0, reached again under m0/part1 | unsupported under v4                   | one object under parts[0].s and parts[1].s / two equal copies
+V08  | true     | true     | yes: first signed in full under m0/part0, reached again under m0/part1 | unsupported under v4                   | the same part object in two slots / two equal parts
+V09  | true     | true     | yes: first signed in full under m0/part0, reached again under m0/message | unsupported under v4                   | the message's key tag refers to its part / to an equal copy
+V10  | true     | true     | yes: first signed in full under m0/part0, reached again under m0/message | unsupported under v4                   | the parts array's own key note refers to an object below a part / to an equal copy
+V11  | true     | true     | yes: first signed in full under m0/part0, reached again under m1/part0 | unsupported under v4                   | one object under a key of each of two messages / two equal copies
+V12  | true     | false    | no                                                 | distinguished by v4                    | a getter / the same getter with a setter added
+V13  | false    | false    | no                                                 | distinguished since v3                 | a setter only / the same setter with a getter added
+V14  | true     | false    | no                                                 | distinguished by v4                    | array slot: the data element 1 / a getter that returns 1
+V15  | true     | false    | no                                                 | distinguished by v4                    | array slot: enumerable / non-enumerable element
+V16  | true     | false    | no                                                 | distinguished by v4                    | array rest key: a getter / the same getter with a setter added
+V17  | true     | false    | no                                                 | distinguished by v4                    | one object with a self-cycle under a and b of a part / two copies, each with a self-cycle
+V18  | true     | false    | no                                                 | distinguished by v4                    | one object under info and z of the message / two equal copies
+V19  | true     | false    | no                                                 | distinguished by v4                    | one object under the parts array's note and the message's tag / two equal copies
+V20  | true     | true     | yes: holds an array whose prototype is not Array.prototype | unsupported under v4                   | an array / the array with its prototype switched to Object.prototype
+V21  | true     | true     | yes: first signed in full under m0/message, reached again under m0/part0 | unsupported under v4                   | one object under info.role2 of the message and under a part / two equal copies
+V22  | true     | false    | no                                                 | distinguished by v4                    | one object inside two arrays of one part / two equal copies
+--- tally ---
+acceptable equivalence (listed in J.5)      17
+distinguished since v3                      54
+unsupported under v4                        17
+distinguished by v4                         11
+UNRESOLVED: 0
+=== FACTS ===
+F1 a slot that is a non-enumerable getter, moved by splice:  kind after -> data, enumerable after -> true, value after is the held part -> true
+F2 a slot that is a getter, not moved by splice:             kind after -> accessor
+F3 a lone surrogate through UTF-8 text: Buffer.from(s,'utf8').toString('utf8') === '\uFFFD' -> true | through JSON text: JSON.parse(JSON.stringify([s]))[0] === s -> true | structuredClone(s) === s -> true
+=== GRADING: canonical from instance A, result on instance B; canonical(A) == canonical(B) must hold ===
+G1 keep, a part holds one object under a and b
+  v3 | noOp                   | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v3 | breakPartAlias         | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | noOp                   | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | breakPartAlias         | paper: valid                    | canonical(A)==canonical(B): true | FAIL
+G2 trim, the kept text part holds one object under a and b
+  v3 | splice3                | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v3 | newParts3              | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v3 | breakPartAliasThenSplice | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | splice3                | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | newParts3              | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | breakPartAliasThenSplice | paper: valid                    | canonical(A)==canonical(B): true | FAIL
+G3 trim, the kept part t2 is held by a getter slot (index 4)
+  v3 | splice3                | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v3 | newParts3              | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | splice3                | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | newParts3              | paper: valid                    | canonical(A)==canonical(B): true | PASS
+G4 trim, after it the kept slot is made a getter that returns the same part
+  v3 | splice3                | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v3 | newParts3              | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | splice3                | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | newParts3              | paper: valid                    | canonical(A)==canonical(B): true | PASS
+G5 keep, a slot of the kept parts array is made a getter that returns the same part
+  v3 | noOp                   | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v3 | keptSlotBecomesGetter  | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | noOp                   | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | keptSlotBecomesGetter  | paper: valid                    | canonical(A)==canonical(B): true | FAIL
+G6 keep, a setter is added to a retained part's getter
+  v3 | noOp                   | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v3 | addSetter              | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | noOp                   | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | addSetter              | paper: valid                    | canonical(A)==canonical(B): true | FAIL
+G7 keep, the message holds one object under x and y, outside parts
+  v3 | noOp                   | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v3 | breakMsgAlias          | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | noOp                   | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | breakMsgAlias          | paper: valid                    | canonical(A)==canonical(B): true | FAIL
+G8 trim, one object under a key of a removed part and of a kept part
+  v3 | splice3                | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | splice3                | paper: INVALID (m0: an object first signed in full under m0/part1, reached again under m0/part4) | canonical(A)==canonical(B): true | PASS
+G9 trim, the message holds one object under tag and z (after parts in key order)
+  v3 | splice3                | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v3 | newParts3              | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | splice3                | paper: valid                    | canonical(A)==canonical(B): true | PASS
+  v4 | newParts3              | paper: valid                    | canonical(A)==canonical(B): true | PASS
+=== GROUPS ===
+acceptable equivalence (listed in J.5) (17):
+  E01 object identity: two equal objects
+  E02 key order of an object
+  E03 key order of the part's own keys
+  E04 frozen object / ordinary object
+  E05 writable / non-writable data property
+  E06 ordinary / sealed object
+  E07 ordinary / non-extensible object
+  E08 ordinary / frozen array
+  E09 writable / non-writable array length
+  E10 the whole case frozen (array, message, parts, part) / not
+  E11 prototype Object.prototype / null
+  E12 a stable getter / another stable getter with the same result
+  E13 a setter / another setter (the getter is the same result)
+  E14 throws TypeError("x") / throws {name, message} equal to it
+  E15 throws the string "a" / throws the string "b"
+  E16 an accessor that is configurable / the same accessor non-configurable
+  E17 insertion order of an array's rest keys
+distinguished since v3 (54):
+  D01 data property 1 / getter that returns 1
+  D02 array [hole,1] / [undefined,1]
+  D03 key absent / key whose value is undefined
+  D04 enumerable / non-enumerable object key
+  D05 array with own key note=1 / without
+  D06 array rest key enumerable / non-enumerable
+  D07 array with own key "01" / without (not an index)
+  D08 array with own key "4294967295" / without (not an index)
+  D09 NaN / 0
+  D10 NaN / the string "NaN"
+  D11 -0 / 0
+  D12 -0 / the string "0"
+  D13 the number 1 / the string "1"
+  D14 the number 1 / the bigint 1n
+  D15 1n / 2n
+  D16 9007199254740993n / 9007199254740992n
+  D17 2n**70n / the number 2**70
+  D18 string "\uD800" / "\uDC00" (lone surrogates)
+  D19 string "\uD800" / "\uD800\uDC00" (lone high surrogate / one astral character)
+  D20 string "\uDC00\uD800" / "\uD800\uDC00"
+  D21 string "\uD800" / "\uFFFD"
+  D22 string "\uD83D\uDE00" / "\uFFFD\uFFFD"
+  D23 a part that refers to itself / a copy that refers to the original
+  D24 a child cycle aimed at the part / aimed at the child
+  D25 setter only / data property undefined
+  D26 an accessor that throws / one that returns
+  D27 array [hole] / [getter that returns undefined]
+  D28 array rest key absent / present with undefined
+  D29 the number 1 / the boolean true
+  D30 Infinity / 1e308
+  D31 NaN / Infinity
+  D32 0.1+0.2 / 0.3
+  D33 5e-324 / 0
+  D34 Number.MAX_SAFE_INTEGER / 2**53
+  D35 the empty string / a string of one NUL
+  D36 string in NFC / in NFD
+  D37 throws TypeError("x") / throws RangeError("x")
+  D38 throws TypeError("x") / throws TypeError("y")
+  D39 undefined / null
+  D40 the array [1] / the object {0:1}
+  D41 own key "__proto__" absent / present
+  D42 a cycle aimed at the message / aimed at its part
+  D43 array of length 1 with a hole / the empty array
+  D44 array [hole] / [getter that throws]
+  D45 the value under a symbol key: 1 / 2
+  D46 non-writable and enumerable / non-writable and non-enumerable data property
+  D47 own key "\uD800" / own key "\uDC00" (keys with a lone surrogate)
+  D48 own key "" (the empty string) absent / present
+  D49 non-enumerable accessor that returns 1 / non-enumerable data property 1
+  D50 array slot: a hole / a setter-only accessor
+  U03 an instance of a class / another instance
+  U04 a Proxy / another Proxy
+  U09 a boxed Number / the number
+  V13 a setter only / the same setter with a getter added
+unsupported under v4 (17):
+  U01 a function f1 / a function f2
+  U02 a Map with one entry / another Map
+  U05 an array / the array with its prototype switched to null
+  U06 an ordinary object / an object whose prototype is Array.prototype
+  U07 a getter that returns a Map / one that returns another Map
+  U08 a boxed Boolean / the boxed Boolean with another value
+  V01 Symbol("x") / another Symbol("x") as a value
+  V02 key Symbol("k") / another Symbol("k"), same value
+  V03 key Symbol("k") / the string key "Symbol(k)" on a part whose only other key is "ID" (both keys sort last)
+  V04 Symbol.for("a") / Symbol.for("b") as a value
+  V07 one object under parts[0].s and parts[1].s / two equal copies
+  V08 the same part object in two slots / two equal parts
+  V09 the message's key tag refers to its part / to an equal copy
+  V10 the parts array's own key note refers to an object below a part / to an equal copy
+  V11 one object under a key of each of two messages / two equal copies
+  V20 an array / the array with its prototype switched to Object.prototype
+  V21 one object under info.role2 of the message and under a part / two equal copies
+distinguished by v4 (11):
+  U10 an accessor property with neither a getter nor a setter / a setter-only accessor
+  V05 one object under a and b of a part / two equal copies
+  V06 one object under x and y of the message (outside parts) / two equal copies
+  V12 a getter / the same getter with a setter added
+  V14 array slot: the data element 1 / a getter that returns 1
+  V15 array slot: enumerable / non-enumerable element
+  V16 array rest key: a getter / the same getter with a setter added
+  V17 one object with a self-cycle under a and b of a part / two copies, each with a self-cycle
+  V18 one object under info and z of the message / two equal copies
+  V19 one object under the parts array's note and the message's tag / two equal copies
+  V22 one object inside two arrays of one part / two equal copies
+=== J.1: papers that hold a symbol (the two counterexamples, two more) — INVALID by the list of J.5 ===
+Kimi's counterexample: kept part x: Symbol("before")                       -> INVALID (m0 holds a symbol as a value)
+DeepSeek's counterexample: the message's tag: Symbol("x")                  -> INVALID (m0 holds a symbol as a value)
+a kept part with the symbol key Symbol("k")                                -> INVALID (m0 holds a symbol key)
+a kept part with x: Symbol.for("x") (registered in the global registry)    -> INVALID (m0 holds a symbol as a value)
+--- stand-ins on papers without a symbol: a result that holds a symbol FAILS ---
+x: "before" in a kept part; stand-in sets x = Symbol("after")              -> FAIL (signature of the result equals the canonical: false; the result m0 holds a symbol as a value)
+tag: "x" on the message; stand-in sets tag = Symbol("x")                   -> FAIL (signature of the result equals the canonical: false; the result m0 holds a symbol as a value)
+k: 1 on a kept part; stand-in replaces the key by Symbol("k")              -> FAIL (signature of the result equals the canonical: false; the result m0 holds a symbol key)
+=== J.4: numbers counted in ONE scope for the whole message — does the signature after a correct plugin equal the canonical? ===
+G2 trim, the kept text part holds one object under a and b
+  numbers by scope (J.4): result equals canonical -> true (PASS) | numbers in one scope: result equals canonical -> false (FAIL)
+G9 trim, the message holds one object under tag and z (after parts in key order)
+  numbers by scope (J.4): result equals canonical -> true (PASS) | numbers in one scope: result equals canonical -> false (FAIL)

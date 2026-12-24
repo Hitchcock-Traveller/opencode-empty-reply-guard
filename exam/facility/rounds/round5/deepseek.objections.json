@@ -1,0 +1,8 @@
+[
+ {
+  "clause": "I.6.4",
+  "reason": "C7 admits symbols as supported, but S encodes every symbol identically and H.3 says which symbol is not recorded, so a plugin can change a kept symbol without detection.",
+  "counterexample": "Module case: messages=[{info:{id:\"m\",role:\"assistant\"},parts:[{id:\"p\",type:\"text\",text:\"x\"}],tag:Symbol(\"x\")}], expected=[{id:\"m\",action:\"keep\",sent_parts:[\"p\"]}]. Plugin sets messages[0].tag=Symbol(\"x\"). S(tag)=[\"symbol\"] before and after; grader passes, violating A7.",
+  "required_change": "Remove symbol from C7 supported values, or extend S to distinguish symbols by description and occurrence and record the symbol; add a self-check covering same-description replacement."
+ }
+]

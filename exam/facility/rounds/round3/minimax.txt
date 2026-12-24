@@ -1,0 +1,39 @@
+SIGNOFF object
+VOTE_A3 keep
+NOTE Keep is the least-interfering A3 reading. The draft still permits concrete wrong verdicts through unspecified inspection errors, id-less trimming, unchecked expectations, descriptor-losing copies, the empty-case exemption, and lossy comparison.
+
+OBJECTION A6
+reason: C7 admits throwing accessors, but A6 specifies fallback only for failed mutations. An exception during classification has no normative result, so different non-throwing plugins can produce different arrays.
+counterexample: JS case: `p={id:"p"}`; define non-enumerable getter `p.type` that throws. `messages=[{info:{id:"a",role:"assistant"},parts:[p]},{info:{id:"b",role:"assistant"},parts:[]}]`. Required result: keep `a`, remove `b`. One plugin can catch per message; another can catch around the hook and retain both.
+required_change: Treat any exception while inspecting a message or its parts as making that message unclassifiable; leave it unchanged and continue. Apply the same per-array continuation to mutation exceptions.
+END
+
+OBJECTION B4
+reason: Part ids are optional under A3, but C4 selects trimmed parts only by id. B4 can accept an expected trim that silently drops an id-less retained part, making a correct plugin fail.
+counterexample: `parts=[{id:"s1",type:"step-start"},{type:"text",text:"x"},{id:"s2",type:"step-start"}]`; expected `{id:"a",action:"trim",sent_parts:["s1"]}`. R2 retains `s1` and the id-less text. B4 accepts the expectation, while C4 retains only `s1`.
+required_change: Reject `trim` unless every part has a unique string id, or add an index-based selector. Canonical selection must be able to retain every part not explicitly removed.
+END
+
+OBJECTION C1
+reason: B validates shape, not contract consistency. An examiner can supply a structurally valid but contract-wrong expectation, and C1 will grade it, although A is the sole source of correctness.
+counterexample: In an otherwise admissible 30-case paper, use `messages=[{info:{id:"a",role:"assistant"},parts:[]}]`, expected `[{id:"a",action:"keep",sent_parts:[]}]`. A5 requires removal. B accepts the case; C4 makes the correct plugin fail.
+required_change: Before grading, independently compute every case’s A1-A7 result and invalidate any paper whose expectation differs, with exit 3. Cover this contract oracle in F.
+END
+
+OBJECTION C2
+reason: “Deep copy” is undefined; common copies discard frozen state, holes and accessors. C7 can thus change the input before the plugin and reverse the correct result.
+counterexample: Freeze `messages=[{info:{id:"a",role:"assistant"},parts:[]}]`; expected is `keep` under A6. A correct plugin catches the frozen-array mutation and leaves it unchanged. If cloning makes the array writable, that plugin removes `a` and is wrongly failed.
+required_change: Define cloning as graph- and descriptor-preserving: retain accessors without invoking them, holes, cycles, and frozen/non-extensible state. Otherwise run module objects directly with restoration.
+END
+
+OBJECTION C3
+reason: C3 bypasses C2 and C5 for an empty case. A missing or throwing hook can therefore receive a PASS even though C2 and A6 require failure.
+counterexample: A paper with 30 zero-message cases and a module whose default export returns `{}`. C2 says the missing hook fails every case; C3 says every empty case is trivially PASS.
+required_change: Invoke the hook for zero-message cases. PASS only if it resolves and leaves `messages` equal to `[]`; a missing hook, throw or rejection fails.
+END
+
+OBJECTION C4
+reason: JSON normalisation is lossy. It can erase differences that A7 requires to be preserved, so a plugin that changes a retained part can pass.
+counterexample: JS case with one unknown-type part `{id:"p",type:"custom",x:undefined}` and expected `keep`, `sent_parts:["p"]`. A plugin deleting `x` violates A7, but JSON normalisation omits `x` from both canonical and actual results.
+required_change: Use a total comparator over own keys and descriptors; distinguish absent, undefined, holes, NaN and ±0, support cycles, and represent getter exceptions without throwing. Ignore only frozen-ness.
+END

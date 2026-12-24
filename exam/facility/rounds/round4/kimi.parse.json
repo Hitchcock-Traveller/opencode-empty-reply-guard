@@ -1,0 +1,41 @@
+{
+ "usable": true,
+ "errors": [],
+ "signoff": "approve",
+ "vote_b6": "adopt",
+ "h11": [
+  {
+   "item": 1,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 2,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 3,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 4,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 5,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 6,
+   "decision": "confirm",
+   "reason": ""
+  }
+ ],
+ "objections": [],
+ "oracle_filename": "contract-oracle.mjs",
+ "oracle_source": "function isObject(value) {\n  return value !== null && typeof value === \"object\";\n}\n\nfunction isNonBlankString(value) {\n  return typeof value === \"string\" && value.trim().length !== 0;\n}\n\nfunction carriesSignatureValue(value) {\n  return value !== null && value !== undefined;\n}\n\n// Called only inside classifyMessage's try block. A throwing read therefore\n// makes the whole message unclassifiable under A3(v).\nfunction isContentBearing(part, type) {\n  switch (type) {\n    case \"text\":\n      return isNonBlankString(part.text);\n\n    case \"tool\":\n    case \"file\":\n      return true;\n\n    case \"reasoning\":\n    case \"step-reasoning\": {\n      if (isNonBlankString(part.text)) return true;\n\n      const metadata = part.metadata;\n      if (metadata !== null && metadata !== undefined) {\n        const anthropic = metadata.anthropic;\n        if (anthropic !== null && anthropic !== undefined) {\n          if (carriesSignatureValue(anthropic.signature)) return true;\n        }\n      }\n      return carriesSignatureValue(part.signature);\n    }\n\n    case \"step-start\":\n    case \"step-finish\":\n    case \"snapshot\":\n    case \"patch\":\n      return false;\n\n    default:\n      // Unknown string types, including the empty string, are content.\n      return true;\n  }\n}\n\n// null means unclassifiable. Otherwise the result describes the required\n// operation without performing any mutation.\nfunction classifyMessage(message) {\n  try {\n    if (!isObject(message)) return null;\n\n    const info = message.info;\n    if (info === null || info === undefined) return null;\n    if (info.role !== \"assistant\") return null;\n    if (info.summary === true || info.mode === \"compaction\") return null;\n\n    const parts = message.parts;\n    if (!Array.isArray(parts)) return null;\n\n    const partCount = parts.length;\n    const originalParts = new Array(partCount);\n    const steps = [];\n    let currentStep = null;\n\n    for (let i = 0; i < partCount; i += 1) {\n      const part = parts[i];\n      if (!isObject(part)) return null;\n\n      const type = part.type;\n      if (typeof type !== \"string\") return null;\n\n      originalParts[i] = part;\n      const content = isContentBearing(part, type);\n\n      if (type === \"step-start\") {\n        if (currentStep !== null) steps.push(currentStep);\n        currentStep = { parts: [part], hasContent: content };\n      } else {\n        // This creates an implicit step only when parts actually precede the\n        // first step-start; a leading step-start creates no phantom step.\n        if (currentStep === null) {\n          currentStep = { parts: [], hasContent: false };\n        }\n        currentStep.parts.push(part);\n        if (content) currentStep.hasContent = true;\n      }\n    }\n\n    if (currentStep !== null) steps.push(currentStep);\n\n    let nonEmptySteps = 0;\n    for (const step of steps) {\n      if (step.hasContent) nonEmptySteps += 1;\n    }\n\n    // This also covers a zero-length parts array.\n    if (nonEmptySteps === 0) return { action: \"remove\" };\n\n    if (nonEmptySteps === steps.length) return { action: \"keep\" };\n\n    const retainedParts = [];\n    for (const step of steps) {\n      if (!step.hasContent) continue;\n      for (const part of step.parts) retainedParts.push(part);\n    }\n\n    return {\n      action: \"trim\",\n      parts,\n      originalParts,\n      retainedParts\n    };\n  } catch {\n    return null;\n  }\n}\n\n// Rewrite only indexed values and length, retaining the supplied array itself.\n// If mutation fails, make a best-effort restoration so that ordinary failure\n// causes, including frozen arrays and non-writable lengths, leave it unchanged.\n// No exception escapes, and restoration of one index does not block the others.\nfunction replaceArrayContents(array, original, replacement) {\n  try {\n    for (let i = 0; i < replacement.length; i += 1) {\n      array[i] = replacement[i];\n    }\n    array.length = replacement.length;\n    return;\n  } catch {\n    // Fall through to restoration.\n  }\n\n  try {\n    if (array.length < original.length) array.length = original.length;\n  } catch {\n    // Continue with the indices that can still be restored.\n  }\n\n  for (let i = 0; i < original.length; i += 1) {\n    try {\n      array[i] = original[i];\n    } catch {\n      // Continue restoring the remaining indices.\n    }\n  }\n\n  try {\n    if (array.length !== original.length) array.length = original.length;\n  } catch {\n    // The per-array fallback is complete; nothing propagates.\n  }\n}\n\nexport default function sanitize(messages) {\n  try {\n    if (!Array.isArray(messages)) return messages;\n\n    const messageCount = messages.length;\n    const originalMessages = new Array(messageCount);\n    const decisions = new Array(messageCount);\n\n    let canRewriteMessages = true;\n    let hasRemoval = false;\n\n    // Classification is completed independently for every message. In\n    // particular, a throwing accessor in one message does not stop the others.\n    for (let i = 0; i < messageCount; i += 1) {\n      try {\n        const message = messages[i];\n        originalMessages[i] = message;\n        const decision = classifyMessage(message);\n        decisions[i] = decision;\n        if (decision !== null && decision.action === \"remove\") {\n          hasRemoval = true;\n        }\n      } catch {\n        // The array element itself could not be read. Keep its position and\n        // avoid a whole-array rewrite that would have to invent its value.\n        decisions[i] = null;\n        canRewriteMessages = false;\n      }\n    }\n\n    // R2 mutations are independent of R1. They therefore still happen when a\n    // later mutation of the outer messages array proves impossible.\n    for (const decision of decisions) {\n      if (decision !== null && decision.action === \"trim\") {\n        replaceArrayContents(\n          decision.parts,\n          decision.originalParts,\n          decision.retainedParts\n        );\n      }\n    }\n\n    if (hasRemoval && canRewriteMessages) {\n      const retainedMessages = [];\n      for (let i = 0; i < messageCount; i += 1) {\n        const decision = decisions[i];\n        if (decision !== null && decision.action === \"remove\") continue;\n        retainedMessages.push(originalMessages[i]);\n      }\n      replaceArrayContents(messages, originalMessages, retainedMessages);\n    }\n\n    return messages;\n  } catch {\n    // A6: no failure, including an unexpected proxy or array failure, escapes.\n    return messages;\n  }\n}\n"
+}

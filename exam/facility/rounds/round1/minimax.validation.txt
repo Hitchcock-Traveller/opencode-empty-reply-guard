@@ -1,0 +1,62 @@
+ISSUE validation:V1
+severity: bug
+where: validate_paper, cases-list check
+quote: if not isinstance(cases, list) or not cases:
+what: A paper with one otherwise valid case and three valid live sessions is admitted, although section 4.1 requires at least 30 cases.
+correct: Reject any paper with fewer than 30 cases; do not let a short paper produce a pass.
+current: The check requires only a nonempty list, so the one-case paper yields no error.
+fix: if len(cases) < 30:
+    errors.append('paper must contain at least 30 cases')
+END
+
+ISSUE validation:V2
+severity: bug
+where: validate_paper, malformed-message branch
+quote: if not well_formed:
+what: For a null message, expected remove satisfies the only malformed-entry check, so an answer contradicting the mandatory keep is admitted.
+correct: A null entry is malformed; section 4.1 mandates keep. This expected entry makes the paper inadmissible.
+current: The branch checks only id, then continues before action or sent_parts validation; expected remove is accepted.
+fix: if not well_formed:
+    if entry.get('id') is not None or entry.get('action') != 'keep':
+        errors.append(tag + ': malformed message must be expected keep')
+    if isinstance(message, dict) and isinstance(message.get('parts'), list):
+        validate its part ids and require sent_parts to equal their ordered ids
+    elif entry.get('sent_parts') != []:
+        errors.append(tag + ': malformed keep must use sent_parts []')
+    continue
+CASE {"messages":[null],"expected":[{"id":null,"action":"remove"}]}
+END
+
+ISSUE validation:V3
+severity: bug
+where: is_content, text and reasoning blank tests
+quote: strip()
+what: A healthy live session with assistant parts step-start, text U+FEFF, step-finish is admitted; JavaScript trim removes U+FEFF, Python strip does not.
+correct: The text is blank under the contract, so the step is empty and kind healthy must be rejected.
+current: Python leaves U+FEFF, is_content returns true, _has_empty_step returns false, and the healthy session passes.
+fix: JS_TRIM = ('\t\n\v\f\r \u00a0\u1680'
+           '\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
+           '\u2007\u2008\u2009\u200a\u2028\u2029'
+           '\u202f\u205f\u3000\ufeff')
+Use bool(text.strip(JS_TRIM)) for both text and reasoning.
+END
+
+ISSUE validation:V4
+severity: bug
+where: _has_empty_step, final return
+quote: return any(step and not any(is_content(part) for part in step) for step in empty_steps)
+what: Consecutive step-start parts create an explicit zero-part empty step. A healthy session with a later text step is accepted.
+correct: A step without parts is empty. Only the nonexistent implicit step before the first step-start must be ignored.
+current: The step guard discards every zero-part step, including explicit ones, so poisoned is false.
+fix: steps, current, seen = [], [], False
+for part in parts:
+    if isinstance(part, dict) and part.get('type') == 'step-start':
+        if seen or current:
+            steps.append(current)
+        current, seen = [], True
+    else:
+        current.append(part)
+if seen or current:
+    steps.append(current)
+return any(not any(is_content(p) for p in step) for step in steps)
+END

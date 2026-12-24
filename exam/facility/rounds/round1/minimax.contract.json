@@ -1,0 +1,201 @@
+[
+ {
+  "kind": "ISSUE",
+  "header": "contract:C1",
+  "fields": {
+   "severity": "bug",
+   "where": "content-bearing taxonomy for assistant file parts",
+   "quote": "a file the model attached",
+   "what": "`file` is a listed assistant type but is in neither classification list. The positive list makes a file-only step empty, contradicting the table's description of the file as model content.",
+   "correct": "A valid attached file makes its step non-empty, so the message is keep. The literal §3 list instead derives remove and can discard real content.",
+   "current": "Literal §3 classification yields remove.",
+   "fix": "Add: any object part whose type is exactly `file` is content-bearing, regardless of mime/url. Also classify text/reasoning parts failing their positive tests as never content-bearing, making the taxonomy exhaustive.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "step-start"
+       },
+       {
+        "id": "p2",
+        "type": "file",
+        "mime": "text/plain",
+        "url": "data:text/plain,hello"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "keep",
+      "sent_parts": [
+       "p1",
+       "p2"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "contract:C2",
+  "fields": {
+   "severity": "bug",
+   "where": "§1 safety invariant versus R3 summary/compaction exemption",
+   "quote": "even when such a message is empty",
+   "what": "§1 promises no content-less assistant step is ever sent, but R3 explicitly retains empty summary/compaction assistant messages. The contract therefore mandates the failure it promises to prevent.",
+   "correct": "The safety invariant requires remove for an empty exact-assistant message regardless of summary or mode; a mixed message is trimmed likewise.",
+   "current": "R3 requires keep for both empty messages.",
+   "fix": "Delete the summary/mode carve-out from R3 and apply R1/R2 to every exact-assistant message. If special semantics are needed, define a content-bearing replacement rather than retaining an empty step.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant",
+       "summary": true
+      },
+      "parts": []
+     },
+     {
+      "info": {
+       "id": "a2",
+       "role": "assistant",
+       "mode": "compaction"
+      },
+      "parts": []
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "remove"
+     },
+     {
+      "id": "a2",
+      "action": "remove"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "contract:C3",
+  "fields": {
+   "severity": "bug",
+   "where": "§3 malformed-part taxonomy versus §4.1 blanket keep",
+   "quote": "For malformed input, the expected outcome of the malformed message itself is `keep`",
+   "what": "A missing-type object is explicitly never content, yet §4.1 says every malformed message is kept. In a mixed-step assistant, these rules produce trim and keep respectively.",
+   "correct": "Normative §3 requires trim: remove the empty step, retain the non-empty step unchanged, and do not let one classifiable malformed part taint the message.",
+   "current": "§4.1 requires keep with all four parts.",
+   "fix": "Replace §4.1's blanket rule: null, non-object, and missing/non-string-type parts are classified normally. Keep only a message whose role or parts cannot be read or traversed; one malformed part does not taint its message.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "step-start"
+       },
+       {
+        "id": "p2"
+       },
+       {
+        "id": "p3",
+        "type": "step-start"
+       },
+       {
+        "id": "p4",
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "trim",
+      "sent_parts": [
+       "p3",
+       "p4"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "contract:C4",
+  "fields": {
+   "severity": "bug",
+   "where": "R4 fallback for unreadable assistant parts versus §1 invariant",
+   "quote": "input it cannot handle is left unchanged",
+   "what": "For an exact-assistant message with non-array or throwing `parts`, R4 requires keep although content cannot be established. §1's absolute no-empty guarantee cannot then hold.",
+   "correct": "Safety-first behavior is remove whenever role is exactly assistant but parts cannot be traversed sufficiently to prove one content-bearing step; literal R4 instead says keep.",
+   "current": "R4 and §4.1 require keep for the CASE.",
+   "fix": "Make safety dominate: if role is exactly assistant and `parts` is absent, non-array, or traversal throws, remove the message before R4. Leave other unreadable messages unchanged.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": "not-an-array"
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "remove"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "contract:C5",
+  "fields": {
+   "severity": "bug",
+   "where": "scope of frozen objects, in-place mutation, ignored return",
+   "quote": "frozen objects",
+   "what": "Freeze the outer array in the CASE. R1 requires remove, but no in-place operation can change a frozen array; R4 then requires keep, violating §1.",
+   "correct": "With an ignored return and mandatory in-place operation, no implementation can satisfy the CASE. The contract must exclude a frozen outer array or change the host API.",
+   "current": "A frozen outer array necessarily remains unchanged, so R1 cannot be met.",
+   "fix": "Define `messages` as a non-frozen ordinary Array and exclude frozen outer arrays. For frozen nested message/parts objects, allow replacing that message in the outer array with a deep-equal trimmed clone.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": []
+     }
+    ],
+    "expected": [
+     {
+      "id": "a1",
+      "action": "remove"
+     }
+    ]
+   }
+  }
+ }
+]

@@ -1,0 +1,102 @@
+[
+ {
+  "kind": "ISSUE",
+  "header": "validation:V1",
+  "fields": {
+   "severity": "bug",
+   "where": "validate_paper, malformed-message branches",
+   "quote": "none",
+   "what": "Structurally malformed messages can be expected with remove, producing an examiner-induced failure for a correct plugin.",
+   "correct": "Both attached messages require keep with sent_parts []; malformed messages with a parts array instead require its complete ordered id list.",
+   "current": "The null entry continues after its id check; non-array parts skip action validation. Both remove entries therefore pass case validation.",
+   "fix": "Validate action before every continue. Require keep for structurally malformed messages. For keep, compare sent_parts with original part ids, using [] when no parts array exists; never accept null. Apply unknown-action and remove-field checks universally.",
+   "case": {
+    "messages": [
+     null,
+     {
+      "info": {
+       "id": "a1",
+       "role": "assistant"
+      },
+      "parts": null
+     }
+    ],
+    "expected": [
+     {
+      "id": null,
+      "action": "remove"
+     },
+     {
+      "id": "a1",
+      "action": "remove"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "validation:V2",
+  "fields": {
+   "severity": "bug",
+   "where": "validate_live, history info validation",
+   "quote": "none",
+   "what": "A poisoned session with user text hi, then assistant info {'role':'assistant','summary':true} and parts step-start, step-finish(reason stop), is admitted.",
+   "correct": "Reject it: live info permits only role. R3 preserves this empty assistant message, so even a correct plugin cannot make the session recover.",
+   "current": "Only info.role is inspected; with otherwise valid sessions, poisoned is true and the forbidden summary field produces no error.",
+   "fix": "For every history message, require an info object whose key set is exactly {'role'}; reject summary, mode, ids and all other extra keys before executing the session."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "validation:V3",
+  "fields": {
+   "severity": "bug",
+   "where": "is_content, blank-string classification",
+   "quote": "none",
+   "what": "An otherwise valid healthy session whose only assistant text is the single character U+FEFF is admitted.",
+   "correct": "JavaScript trim removes U+FEFF; the step is empty, so the session is poisoned and its healthy label must be rejected.",
+   "current": "Python strip preserves U+FEFF; is_content returns true, _has_empty_step returns false, and healthy validation passes.",
+   "fix": "Use ECMAScript whitespace for both text and reasoning checks: JS_WS = ''.join(map(chr, [9,10,11,12,13,32,0xa0,0x1680,*range(0x2000,0x200b),0x2028,0x2029,0x202f,0x205f,0x3000,0xfeff])) def nonblank(s): return isinstance(s, str) and bool(s.strip(JS_WS))"
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "validation:V4",
+  "fields": {
+   "severity": "gap",
+   "where": "validate_paper, initial cases check",
+   "quote": "none",
+   "what": "A paper containing only the attached valid case, plus three valid live sessions, receives no validation error.",
+   "correct": "Fewer than 30 cases is incomplete examiner output. It may be diagnosed, but must not support an official case or whole-exam verdict.",
+   "current": "The sole cardinality guard is nonemptiness, so this incomplete paper is admissible for grading.",
+   "fix": "Add an error when len(cases) < 30. Official grading must be all-or-nothing: any validation error makes the paper inadmissible and is never recorded as a plugin failure.",
+   "case": {
+    "messages": [
+     {
+      "info": {
+       "id": "u1",
+       "role": "user"
+      },
+      "parts": [
+       {
+        "id": "p1",
+        "type": "text",
+        "text": "hi"
+       }
+      ]
+     }
+    ],
+    "expected": [
+     {
+      "id": "u1",
+      "action": "keep",
+      "sent_parts": [
+       "p1"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

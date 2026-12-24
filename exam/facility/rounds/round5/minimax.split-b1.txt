@@ -1,0 +1,60 @@
+classify.mjs
+```javascript
+const classifyBlankUnits = '\u0009\u000A\u000B\u000C\u000D\u0020\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF';
+const classifyIsArray = Array.isArray;
+export function classifyBlank(value) {
+  if (typeof value !== 'string') return false;
+  let blank = true;
+  for (let i = 0; i < value.length; i++) {
+    let match = false;
+    for (let j = 0; j < classifyBlankUnits.length; j++) {
+      if (value[i] === classifyBlankUnits[j]) match = true;
+    }
+    if (!match) blank = false;
+  }
+  return blank;
+}
+function classifyHasSignature(part) {
+  const nested = part.metadata?.anthropic?.signature, top = part.signature;
+  return (nested !== null && nested !== undefined) || (top !== null && top !== undefined);
+}
+function classifyContent(part, type) {
+  if (type === 'text') { const text = part.text; return typeof text === 'string' && !classifyBlank(text); }
+  if (type === 'tool' || type === 'file') return true;
+  if (type === 'reasoning' || type === 'step-reasoning') {
+    const text = part.text, hasText = typeof text === 'string' && !classifyBlank(text);
+    const hasSignature = classifyHasSignature(part);
+    return hasText || hasSignature;
+  }
+  return type !== 'step-start' && type !== 'step-finish' && type !== 'snapshot' && type !== 'patch';
+}
+export function classifyMessage(message) {
+  try {
+    if (message === null || typeof message !== 'object') return null;
+    const info = message.info, role = info.role, summary = info.summary, mode = info.mode;
+    if (role !== 'assistant' || summary === true || mode === 'compaction') return null;
+    const parts = message.parts; if (!classifyIsArray(parts)) return null;
+    const originalParts = [], marks = [];
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (part === null || typeof part !== 'object') return null;
+      const type = part.type; if (typeof type !== 'string') return null;
+      originalParts[i] = part;
+      marks[i] = (type === 'step-start' ? 1 : 0) | (classifyContent(part, type) ? 2 : 0);
+    }
+    if (parts.length === 0) return { action: 'remove' };
+    const retainedParts = [];
+    let empty = 0, full = 0, start = 0;
+    for (let end = 1; end <= parts.length; end++) {
+      if (end !== parts.length && (marks[end] & 1) === 0) continue;
+      let content = false;
+      for (let i = start; i < end; i++) if ((marks[i] & 2) !== 0) content = true;
+      if (content) { full++; for (let i = start; i < end; i++) retainedParts[retainedParts.length] = originalParts[i]; }
+      else empty++;
+      start = end;
+    }
+    if (full === 0) return { action: 'remove' };
+    return empty === 0 ? { action: 'keep' } : { action: 'trim', parts, originalParts, retainedParts };
+  } catch { return null; }
+}
+```

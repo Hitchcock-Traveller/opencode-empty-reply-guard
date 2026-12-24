@@ -1,0 +1,11 @@
+J6 6 confirm
+END
+J6 7 confirm
+END
+J6 8 confirm
+END
+J6 9 object
+reason: This removes an accessor kind that v3 admitted, contrary to item 6’s stated no-removal premise; an empty accessor is well-defined and can instead receive its own kind.
+END
+J6 10 confirm
+END

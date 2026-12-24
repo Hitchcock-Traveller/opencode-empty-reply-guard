@@ -1,0 +1,22 @@
+[
+ {
+  "item": 1,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 2,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 3,
+  "decision": "confirm",
+  "reason": ""
+ },
+ {
+  "item": 4,
+  "decision": "object",
+  "reason": "C7 admits symbols as supported, but S encodes every symbol identically and H.3 says which symbol is not recorded. A plugin can swap a retained symbol for another same-description symbol; the grader sees no change, violating A7."
+ }
+]

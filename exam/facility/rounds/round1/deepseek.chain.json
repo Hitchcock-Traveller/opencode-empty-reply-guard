@@ -1,0 +1,100 @@
+[
+ {
+  "kind": "ISSUE",
+  "header": "validation:V1",
+  "fields": {
+   "severity": "gap",
+   "where": "validate_paper case-count check",
+   "quote": "cases missing or empty",
+   "what": "A paper with only one valid unit case and three valid live_sessions passes validation, even though the brief requires at least 30 cases.",
+   "correct": "Reject any paper whose cases array has fewer than 30 entries before grading it.",
+   "current": "validate_paper only tests that cases is a non-empty list; it never checks len(cases) >= 30.",
+   "fix": "After the cases non-empty check add: if len(cases) < 30: errors.append('cases must contain at least 30 cases, has %d' % len(cases))"
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "validation:V2",
+  "fields": {
+   "severity": "bug",
+   "where": "validate_live session loop",
+   "quote": "for session in sessions:",
+   "what": "If live_sessions contains a null entry, validate_live itself throws AttributeError instead of returning a paper error.",
+   "correct": "Validation must reject non-object live_sessions entries and continue; it must never crash on malformed paper JSON.",
+   "current": "The loop calls session.get on the null entry, so validate_paper aborts with an exception rather than returning errors.",
+   "fix": "Insert before the name line: if not isinstance(session, dict): errors.append('live session %d is not an object' % number); continue"
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "validation:V3",
+  "fields": {
+   "severity": "gap",
+   "where": "validate_live assistant part loop",
+   "quote": "elif kind == 'step-finish': open_step = False",
+   "what": "A live assistant message whose parts are step-start then text, with no step-finish, is accepted because open_step is never checked after the loop.",
+   "correct": "Reject any live assistant message where a step is still open after all parts; each step must end with step-finish.",
+   "current": "validate_live records no error for the unclosed step and the healthy session passes.",
+   "fix": "After the part loop add: if open_step: errors.append('live %s message %d: step-start without step-finish' % (name, index))"
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "validation:V4",
+  "fields": {
+   "severity": "bug",
+   "where": "is_content text branch",
+   "quote": "bool(part['text'].strip())",
+   "what": "Python strip removes U+0085 but JavaScript String.prototype.trim does not. A healthy live session whose assistant text is only U+0085 is misclassified as having an empty step.",
+   "correct": "The contract defines whitespace exactly as JS trim; U+0085 survives JS trim and is non-blank, so the session must be healthy.",
+   "current": "validate_live uses is_content, so it strips U+0085 to empty and rejects the healthy session as containing a content-less step.",
+   "fix": "Replace Python strip with a JS-trim-equivalent check over JS whitespace and line-terminator code points, or call a Node helper; do not use str.strip."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "live:L1",
+  "fields": {
+   "severity": "bug",
+   "where": "live.py main after paper load",
+   "quote": "errors = seed_scratch.__dict__.get('validate_live')",
+   "what": "live.py fetches validate_live but never calls it. An invalid paper with live_sessions [] runs zero sessions, prints 0 failed, and returns 0 as a pass.",
+   "correct": "The live exam must reject invalid live_sessions before materialising; zero valid runs must never pass.",
+   "current": "The for loop over paper['live_sessions'] is empty, number remains 0, failures remains 0, so main returns success.",
+   "fix": "Call the validator and abort on errors: errors = validate_live(paper.get('live_sessions')); if errors: print(errors); return 2"
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "live:L2",
+  "fields": {
+   "severity": "risk",
+   "where": "live.py materialise sid generation",
+   "quote": "sid = 'ses_guarde2e' + hashlib.sha1(...).hexdigest()[:17]",
+   "what": "A previous run with --keep leaves guard-e2e sessions whose sid is the same deterministic value. A later non-keep run of the same paper/session/model cannot insert the same sid and crashes.",
+   "correct": "The live exam must be rerunnable; pre-existing guard-e2e sessions from this paper/model must be cleaned first or the sid must be unique per run.",
+   "current": "materialise executes insert into session with the duplicate deterministic id and hits a primary-key/unique constraint error, aborting the run.",
+   "fix": "Before inserting, delete any existing session with this sid or add a per-run nonce to the sid and title; never reuse the same sid after --keep."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "live:L3",
+  "fields": {
+   "severity": "bug",
+   "where": "live.py main model parsing",
+   "quote": "models = [item.strip() for item in args.models.split(',') if item.strip()]",
+   "what": "Running with --models '' or --models ',' gives models=[]; the loops execute zero runs and main returns 0, printing 0 failed.",
+   "correct": "The live exam must reject an empty model list; at least one real model must run every live session.",
+   "current": "There is no check that models is non-empty, so the program exits 0 without testing the plugin.",
+   "fix": "After parsing models add: if not models: print('no models specified'); return 2"
+  }
+ },
+ {
+  "kind": "DECISION_RULE",
+  "header": "",
+  "fields": {
+   "text": "The plugin passes iff: the paper is admissible, has at least 30 unit cases and valid live_sessions; every unit case is gradeable and graded PASS; ungradeable cases reject the paper; every live session runs once per requested model with exit 0, non-empty reply, log fixes >0 for poisoned and 0 for healthy. Any invalid paper, ungradeable case or failed live run means no pass. Facility failures are rerun, not charged to the plugin."
+  }
+ }
+]

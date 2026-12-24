@@ -1,0 +1,110 @@
+[
+ {
+  "kind": "SIGNOFF",
+  "header": "",
+  "fields": {
+   "text": "object"
+  }
+ },
+ {
+  "kind": "K6",
+  "header": "1 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "2 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "3 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "4 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "5 object",
+  "fields": {
+   "reason": "K.1 leaves class instances with private fields supported. A private field is mutable state the value signature cannot read, so a plugin can change it and the case passes."
+  }
+ },
+ {
+  "kind": "K6",
+  "header": "6 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "7 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "8 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "9 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "10 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "11 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "12 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "13 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "14 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "15 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "16 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "17 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "K6",
+  "header": "18 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "OBJECTION",
+  "header": "K.6.5",
+  "fields": {
+   "reason": "K.1 explicitly leaves class instances with private fields supported. A private field is mutable internal state that no signature records, so a kept part can be changed with no signature difference.",
+   "counterexample": "JS module paper: class C { #x=0; constructor(){ Object.defineProperty(this,'x',{get:()=>{this.#x++; return 1;}}); } }; const state=new C(); Object.setPrototypeOf(state,Object.prototype); messages=[{info:{id:'a',role:'assistant'},parts:[{id:'p',type:'custom',state}]}]; expected=[{id:'a',action:'keep',sent_parts:['p']}]. Plugin reads messages[0].parts[0].state.x. The paper passes C7(v5) and K.2; signatures before and after are equal; the case PASSES although the kept part's private state changed.",
+   "required_change": "Reject instances of classes with private fields as supported values. Require that every object in a module paper is created by an object literal or Object.create(Object.prototype/null) and never by a class constructor, enforced by checking the module source for class declarations and new expressions."
+  }
+ }
+]

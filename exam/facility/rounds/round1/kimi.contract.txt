@@ -1,0 +1,42 @@
+ISSUE contract:C1
+severity: bug
+where: Definitions versus malformed-input keep for non-object and untyped parts
+quote: values that are not objects
+what: A non-object part is explicitly non-content, making its assistant message removable, but the malformed-input rule requires that same message to remain unchanged.
+correct: No unique verdict is derivable: Definitions plus R1 require remove; sections 2 and 4.1 require keep. Missing or non-string types have the same conflict.
+current: The observed examiner requires keep, while the plugin removes; the brief supplies a rule for each side.
+fix: The specific Definitions govern classifiable parts: non-object parts and parts with missing or non-string type are never content-bearing, and R1/R2 still apply. Malformed-message keep applies only when structure cannot be inspected, including null entries, missing info, non-array parts, or throwing accessors. This example is remove.
+CASE {"messages":[{"info":{"id":"a1","role":"assistant"},"parts":[{"id":"p1","type":"step-start"},42,{"id":"p2","type":"step-finish"}]}],"expected":[{"id":"a1","action":"remove"}]}
+END
+
+ISSUE contract:C2
+severity: bug
+where: Content classification of file parts
+quote: any part whose `type` is none of the types listed in the table above
+what: `file` is listed, hence not unknown, but appears in neither content classification; a file-only step therefore has no defined emptiness.
+correct: No action follows uniquely. File as content requires keep; file as non-content makes the only step empty and requires remove.
+current: Both keep and remove papers are defensible; no contract-only grader can choose between them.
+fix: Add any `file` part to the content-bearing list, without inspecting mime or url. The example consequently has no empty step and is keep, with all original parts retained in order.
+CASE {"messages":[{"info":{"id":"a1","role":"assistant"},"parts":[{"id":"p1","type":"step-start"},{"id":"p2","type":"file","mime":"text/plain","url":"file:///x"},{"id":"p3","type":"step-finish","reason":"stop"}]}],"expected":[{"id":"a1","action":"keep","sent_parts":["p1","p2","p3"]}]}
+END
+
+ISSUE contract:C3
+severity: bug
+where: 4.1 sent_parts requirement for malformed keep outcomes
+quote: It is required for `keep` and `trim`
+what: A null entry or non-array parts value has no original ordered id list, although its required keep outcome normally makes sent_parts mandatory. The representation is undefined.
+correct: Keep is required, but neither [] nor null is specified as the full original list; conforming papers can encode identical behavior differently.
+current: Examiners write [], while grading can compute null and report a mismatch despite correct plugin behavior.
+fix: For a null entry or original non-array parts, sent_parts is non-normative: accept omission, null, or []; require keep and verify the value is unchanged, but do not compare sent_parts. Otherwise sent_parts remains required for keep/trim and its ordered ids are compared exactly. New papers omit it in non-array cases.
+CASE {"messages":[null,{"info":{"id":"a1","role":"assistant"},"parts":"broken"}],"expected":[{"id":null,"action":"keep","sent_parts":[]},{"id":"a1","action":"keep","sent_parts":[]}]}
+END
+
+ISSUE contract:C4
+severity: gap
+where: R4 precedence and scope for frozen inputs
+quote: The plugin never throws: input it cannot handle is left unchanged.
+what: Given `m.info.role` = 'assistant', `m.parts` = [], and `messages` = `Object.freeze([m])`, R1 requires in-place removal, but removal must fail or throw; R4's fallback has no stated precedence.
+correct: No implementation can satisfy both requirements. The contract must define the unchanged outcome and whether independently handleable messages may still be processed.
+current: Strict-mode mutation throws and non-strict mutation silently fails; catching either still leaves R1 and R4 apparently demanding different outcomes.
+fix: R4 overrides R1/R2 when the required mutation is impossible. A frozen top-level array is left entirely unchanged. Otherwise process messages independently; if a trim is impossible because both the message and its parts array are frozen, keep that message and continue. Removal from a mutable top-level array remains required even when the removed message itself is frozen.
+END

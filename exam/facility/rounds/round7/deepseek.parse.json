@@ -1,0 +1,157 @@
+{
+ "usable": true,
+ "errors": [],
+ "signoff": "object",
+ "vote_kind": "K6",
+ "votes": [
+  {
+   "item": 1,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 2,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 3,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 4,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 5,
+   "decision": "object",
+   "reason": "K.1 leaves class instances with private fields supported. A private field is mutable state the value signature cannot read, so a plugin can change it and the case passes."
+  },
+  {
+   "item": 6,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 7,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 8,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 9,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 10,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 11,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 12,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 13,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 14,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 15,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 16,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 17,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 18,
+   "decision": "confirm",
+   "reason": ""
+  }
+ ],
+ "objections": [
+  {
+   "clause": "K.6.5",
+   "reason": "K.1 explicitly leaves class instances with private fields supported. A private field is mutable internal state that no signature records, so a kept part can be changed with no signature difference.",
+   "counterexample": "JS module paper: class C { #x=0; constructor(){ Object.defineProperty(this,'x',{get:()=>{this.#x++; return 1;}}); } }; const state=new C(); Object.setPrototypeOf(state,Object.prototype); messages=[{info:{id:'a',role:'assistant'},parts:[{id:'p',type:'custom',state}]}]; expected=[{id:'a',action:'keep',sent_parts:['p']}]. Plugin reads messages[0].parts[0].state.x. The paper passes C7(v5) and K.2; signatures before and after are equal; the case PASSES although the kept part's private state changed.",
+   "required_change": "Reject instances of classes with private fields as supported values. Require that every object in a module paper is created by an object literal or Object.create(Object.prototype/null) and never by a class constructor, enforced by checking the module source for class declarations and new expressions."
+  }
+ ],
+ "oracle_filename": "index.mjs",
+ "oracle_source": "export { default } from './sanitize.mjs';\nexport { nonAtomicFailures } from './rewrite.mjs';\n",
+ "assembly": {
+  "usable": true,
+  "errors": [],
+  "checks": [
+   {
+    "command": [
+     "node",
+     "--check",
+     "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-1jd7h7mm\\classify.mjs"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   },
+   {
+    "command": [
+     "node",
+     "--check",
+     "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-1jd7h7mm\\rewrite.mjs"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   },
+   {
+    "command": [
+     "node",
+     "--check",
+     "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-1jd7h7mm\\sanitize.mjs"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   },
+   {
+    "command": [
+     "node",
+     "--input-type=module",
+     "-e",
+     "import { pathToFileURL } from 'node:url';const oracle = await import(pathToFileURL(process.argv[1]).href);const result = {defaultType: typeof oracle.default, nonAtomicFailuresIsArray: Array.isArray(oracle.nonAtomicFailures)};console.log(JSON.stringify(result));if (result.defaultType !== 'function' || !result.nonAtomicFailuresIsArray) process.exit(1);",
+     "C:\\Users\\rog\\AppData\\Local\\Temp\\oracle-assembly-1jd7h7mm\\index.mjs"
+    ],
+    "returncode": 0,
+    "stdout": "{\"defaultType\":\"function\",\"nonAtomicFailuresIsArray\":true}\n",
+    "stderr": ""
+   }
+  ],
+  "path": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\deepseek"
+ }
+}

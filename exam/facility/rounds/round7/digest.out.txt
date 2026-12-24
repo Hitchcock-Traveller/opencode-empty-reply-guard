@@ -1,0 +1,42 @@
+=== deepseek ===
+  signoff: object | oracle: index.mjs
+  K6.1 confirm
+  K6.2 confirm
+  K6.3 confirm
+  K6.4 confirm
+  K6.5 object: K.1 leaves class instances with private fields supported. A private field is mutable state the value signature cannot read, so a plugin can change it and the case passes.
+  K6.6 confirm
+  K6.7 confirm
+  K6.8 confirm
+  K6.9 confirm
+  K6.10 confirm
+  K6.11 confirm
+  K6.12 confirm
+  K6.13 confirm
+  K6.14 confirm
+  K6.15 confirm
+  K6.16 confirm
+  K6.17 confirm
+  K6.18 confirm
+  [objection] K.6.5 :: K.1 explicitly leaves class instances with private fields supported. A private field is mutable internal state that no signature records, so a kept part can be changed with no signature difference.
+=== kimi ===
+  signoff: object | oracle: index.mjs
+  K6.1 object: The 17-row table omits mutable WebAssembly internal-slot objects; a prototype-disguised WebAssembly.Global supplies a concrete counterexample.
+  K6.2 confirm
+  K6.3 confirm
+  K6.4 confirm
+  K6.5 confirm
+  K6.6 confirm
+  K6.7 confirm
+  K6.8 confirm
+  K6.9 confirm
+  K6.10 confirm
+  K6.11 confirm
+  K6.12 confirm
+  K6.13 confirm
+  K6.14 confirm
+  K6.15 confirm
+  K6.16 confirm
+  K6.17 confirm
+  K6.18 confirm
+  [objection] K.1 :: K.1 leaves the mutable-internal-slot disguise open for WebAssembly values. Changing the prototype defeats no listed check, and hidden state can change without changing own keys or signatures, so a plugin that modifies a retained part can PASS.

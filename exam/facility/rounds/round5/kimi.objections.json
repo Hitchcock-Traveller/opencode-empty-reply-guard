@@ -1,0 +1,8 @@
+[
+ {
+  "clause": "C7",
+  "reason": "C7 admits symbols although S cannot distinguish them. The grader can therefore PASS a plugin that changes a retained message, contrary to A7; symbol-keyed own properties have the same defect.",
+  "counterexample": "In an otherwise admissible 30-case module paper, use messages=[{info:{id:\"a\",role:\"assistant\"},parts:[{id:\"p\",type:\"custom\",x:Symbol(\"before\")}]}] and expected keep with sent_parts:[\"p\"]. A stand-in replaces x with Symbol(\"after\"). Both signatures contain [\"symbol\"], so the case PASSES although the retained part changed.",
+  "required_change": "Remove symbols from supported values and reject own symbol keys; invalidate papers containing either and FAIL results introducing either. Alternatively, provide an identity-correct cross-instance encoding. Add this case and a symbol-key variant as regressions."
+ }
+]

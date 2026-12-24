@@ -1,0 +1,26 @@
+[
+ {
+  "kind": "I6",
+  "header": "1 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "I6",
+  "header": "2 object",
+  "fields": {
+   "reason": "B9 makes validity depend on the reference implementation’s chosen mutation, although A6 permits any in-place method. For [p,q,r] with index 1 non-writable but configurable, removing p by splice or overwrite-and-shorten changes index 0 before failing at index 1, but a plugin can first make index 1 writable with defineProperty and then remove p successfully. The reference would report a non-atomic failure and invalidate a case for which a conforming plugin can produce [q,r]."
+  }
+ },
+ {
+  "kind": "I6",
+  "header": "3 confirm",
+  "fields": {}
+ },
+ {
+  "kind": "I6",
+  "header": "4 object",
+  "fields": {
+   "reason": "Checking prototype identity does not make inherited state decidable because Object.prototype and Array.prototype remain mutable. A module can set Object.prototype.x to 1 and a plugin can change it to 2; every retained value still has an approved prototype and unchanged own-key signature, so both the supported-value check and S comparison pass despite changed inherited state. The proposed solution therefore does not close C4’s inherited-state case."
+  }
+ }
+]

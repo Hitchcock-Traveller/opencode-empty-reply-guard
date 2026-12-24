@@ -1,0 +1,65 @@
+=== deepseek ===
+  signoff: object | oracle: index.mjs
+  K6.1 confirm
+  K6.2 confirm
+  K6.3 confirm
+  K6.4 confirm
+  K6.5 object: K.1 leaves class instances with private fields supported. A private field is mutable state the value signature cannot read, so a plugin can change it and the case passes.
+  K6.6 confirm
+  K6.7 confirm
+  K6.8 confirm
+  K6.9 confirm
+  K6.10 confirm
+  K6.11 confirm
+  K6.12 confirm
+  K6.13 confirm
+  K6.14 confirm
+  K6.15 confirm
+  K6.16 confirm
+  K6.17 confirm
+  K6.18 confirm
+  [objection] K.6.5 :: K.1 explicitly leaves class instances with private fields supported. A private field is mutable internal state that no signature records, so a kept part can be changed with no signature difference.
+=== kimi ===
+  signoff: object | oracle: index.mjs
+  K6.1 object: The 17-row table omits mutable WebAssembly internal-slot objects; a prototype-disguised WebAssembly.Global supplies a concrete counterexample.
+  K6.2 confirm
+  K6.3 confirm
+  K6.4 confirm
+  K6.5 confirm
+  K6.6 confirm
+  K6.7 confirm
+  K6.8 confirm
+  K6.9 confirm
+  K6.10 confirm
+  K6.11 confirm
+  K6.12 confirm
+  K6.13 confirm
+  K6.14 confirm
+  K6.15 confirm
+  K6.16 confirm
+  K6.17 confirm
+  K6.18 confirm
+  [objection] K.1 :: K.1 leaves the mutable-internal-slot disguise open for WebAssembly values. Changing the prototype defeats no listed check, and hidden state can change without changing own keys or signatures, so a plugin that modifies a retained part can PASS.
+=== minimax ===
+  earlier ballot I6 chunk 1: archived
+  I6.1 confirm
+  I6.2 object: B9 makes validity depend on the reference implementation’s chosen mutation, although A6 permits any in-place method. For [p,q,r] with index 1 non-writable but configurable, removing p by splice or overwrite-and-shorten c
+  I6.3 confirm
+  I6.4 object: Checking prototype identity does not make inherited state decidable because Object.prototype and Array.prototype remain mutable. A module can set Object.prototype.x to 1 and a plugin can change it to 2; every retained va
+  earlier ballot I6 chunk 2: MISSING
+  earlier ballot J6 chunk 1: archived
+  J6.1 confirm
+  J6.2 confirm
+  J6.3 confirm
+  J6.4 confirm
+  J6.5 confirm
+  earlier ballot J6 chunk 2: archived
+  J6.6 confirm
+  J6.7 confirm
+  J6.8 confirm
+  J6.9 object: This removes an accessor kind that v3 admitted, contrary to item 6’s stated no-removal premise; an empty accessor is well-defined and can instead receive its own kind.
+  J6.10 confirm
+  earlier ballot J6 chunk 3: MISSING
+  earlier ballot J6 chunk 4: MISSING
+  earlier ballot J6 chunk 5: MISSING
+  UNUSABLE: SIGNOFF must occur once and be approve or object | K6 must contain items 1 through 18 exactly once | reference implementation needs exactly one filename line followed by one js fence

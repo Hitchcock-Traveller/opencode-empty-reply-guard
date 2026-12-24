@@ -1,0 +1,321 @@
+[
+ {
+  "kind": "VOTE",
+  "header": "deepseek:contract:C1",
+  "fields": {
+   "decision": "reject",
+   "reason": "Counterexample: the supplied case has metadata.anthropic.signature equal to the empty string. That value is neither null nor undefined, so the explicit definition makes p2 content-bearing and requires keep; ordinary-language intuition cannot override it."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:contract:C2",
+  "fields": {
+   "decision": "accept",
+   "reason": "The case admits opposite remove and keep verdicts. Non-array parts is expressly malformed, while R1's no-parts wording can include null; the amendment preserves the required malformed-input keep behavior."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:contract:C3",
+  "fields": {
+   "decision": "modify",
+   "reason": "The conflict is real, but the fix covers only missing or non-string type. Non-object parts and throwing accessors create the same R1 versus malformed-keep conflict and need the same per-message precedence.",
+   "revised": "Add to R4: if parts is an array but any element is null, not an object, or lacks a string type, leave that whole assistant message deep-equal and unchanged; do not apply R1 or R2 to it. Process other messages normally. Apply the same rule when reading a required property throws."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:contract:C4",
+  "fields": {
+   "decision": "modify",
+   "reason": "Freezing a message object alone does not prevent splicing its mutable parts array. Narrow the gap to an actually non-writable required container and include a concrete case; R4 then leaves only that unhandleable scope unchanged.",
+   "revised": "Define the required mutations as splicing messages for R1 and splicing message.parts for R2. If the relevant array is frozen or otherwise non-writable, do not throw and leave that array unchanged; other writable messages are still processed. Object.freeze(message) alone does not trigger this exception. Add an assistant whose parts array is frozen and contains one empty plus one non-empty step; expected keep with all original part ids."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:contract:C5",
+  "fields": {
+   "decision": "accept",
+   "reason": "The two readings produce different outcomes for the supplied null-plus-empty-assistant case. Per-message R4 is also consistent with grading other messages normally, so the proposed clause removes the ambiguity without broadening the malformed exception."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:grader:G1",
+  "fields": {
+   "decision": "modify",
+   "reason": "The missing deep-equality check is real, but comparing a trimmed message with its complete before snapshot would reject every correct trim. Compare instead with the before snapshot filtered to the expected retained parts.",
+   "revised": "For trim, construct expectedAfter by deep-cloning the pre-plugin message and replacing its parts with the pre-plugin part objects selected by expected sent_parts, in that order. Require stable(actualMessage) === stable(expectedAfter). This checks info, extra fields, retained part contents, and order while permitting exactly the reported removals."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:grader:G2",
+  "fields": {
+   "decision": "accept",
+   "reason": "After a swap, both original objects remain present and deep-equal, so all current keep and sent_parts checks succeed although R4 is violated. The proposed retained-original ordering check rejects that output while allowing removals."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:grader:G3",
+  "fields": {
+   "decision": "accept",
+   "reason": "For the supplied null entry, keep requires sent_parts empty. Returning null makes a correct no-op fail; an empty list is the proper report when no parts array exists, while null remains meaningful only for removal."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:grader:G4",
+  "fields": {
+   "decision": "accept",
+   "reason": "With only the supplied misaligned case, totalFailed remains zero and totalUngradeable positive. Exit zero and the all-pass message falsely authorize an invalid paper; ungradeable input must be a rejecting outcome."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:grader:G5",
+  "fields": {
+   "decision": "accept",
+   "reason": "Empty input satisfies the one-expected-entry-per-message rule vacuously and is a valid no-op test. The current guard prevents execution and can turn a valid paper ungradeable; array type and expected length suffice."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:validation:V1",
+  "fields": {
+   "decision": "accept",
+   "reason": "A one-case paper satisfies the current non-empty check but violates the explicit minimum of thirty. Validation must reject it before grading, otherwise the decision rule can certify an exam that does not meet the brief."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:validation:V2",
+  "fields": {
+   "decision": "accept",
+   "reason": "A null session reaches session.get and raises AttributeError, bypassing structured rejection. The type guard and continue give a paper error while preserving validation of later entries."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:validation:V3",
+  "fields": {
+   "decision": "modify",
+   "reason": "A final unclosed step currently passes although the live schema requires step-finish. The fix is sound, but only the final open step is checked; earlier aborted steps need not individually have step-finish.",
+   "revised": "After each assistant message's part loop, if open_step, append an error naming the session and message. This requires the final step to be closed; earlier aborted steps may still be ended implicitly by a later step-start, as the brief's poisoned example permits."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:validation:V4",
+  "fields": {
+   "decision": "accept",
+   "reason": "U+0085 is removed by Python strip but not JavaScript trim. The supplied healthy session is therefore rejected even though its text is contractually non-blank; validation must use the exact JavaScript whitespace set."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:live:L1",
+  "fields": {
+   "decision": "accept",
+   "reason": "Empty live_sessions produces no iterations and a zero exit status. Calling the existing validator before seeding enforces the required session count and shapes, so no live evidence can be reported as success."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:live:L2",
+  "fields": {
+   "decision": "accept",
+   "reason": "After --keep, the deterministic sid remains in the database. Repeating the same paper and model attempts the same primary-key insert and aborts, so the current exam is not safely rerunnable."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "deepseek:live:L3",
+  "fields": {
+   "decision": "accept",
+   "reason": "An empty or comma-only models argument yields an empty loop and zero failures. That is no exam, not success; rejecting it before any run closes the false-pass path."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "S6",
+  "fields": {
+   "area": "process",
+   "severity": "gap",
+   "where": "secretary observation O6",
+   "what": "O6 is not included in the supplied round-two material, so its counterexample and proposed clause cannot be reviewed or reproduced.",
+   "proposed_fix": "Do not adopt anything from O6. The secretary must recirculate its exact text and mechanical reproduction for a later vote."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "S7",
+  "fields": {
+   "area": "process",
+   "severity": "gap",
+   "where": "secretary observation O7",
+   "what": "O7 is not included in the supplied round-two material, so no informed resolution can be proposed without inventing its contents.",
+   "proposed_fix": "Record O7 as unresolved and apply no new clause until its text, counterexample, and reproduction are circulated."
+  }
+ },
+ {
+  "kind": "ISSUE",
+  "header": "S8",
+  "fields": {
+   "area": "process",
+   "severity": "gap",
+   "where": "secretary observation O8",
+   "what": "O8 is absent from the supplied material; consequently there is no reproducible basis for accepting, modifying, or rejecting any underlying concern.",
+   "proposed_fix": "Defer O8 without changing the specification. Require the secretary to provide the observation and its mechanical reproduction before sign-off."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:contract:C1",
+  "fields": {
+   "decision": "reject",
+   "reason": "Counterexample: in the supplied CASE, neither part satisfies a content-bearing clause, and file is not unknown because it appears in the table. §3 therefore requires remove. The descriptive table entry does not create an additional positive classification."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:contract:C2",
+  "fields": {
+   "decision": "reject",
+   "reason": "Counterexample: an assistant message with summary true and parts [] must be kept under R3, which explicitly applies even when empty. Removing it violates normative §3; §1 background cannot override that exception."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:contract:C3",
+  "fields": {
+   "decision": "accept",
+   "reason": "The CASE is traversable, and p2 is expressly never content-bearing. Thus the first step is empty and §3 requires trim. If §4.1 is read as blanket keep for this readable input, it conflicts with §3 and must be narrowed as proposed."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:contract:C4",
+  "fields": {
+   "decision": "reject",
+   "reason": "Counterexample: for the supplied non-array parts, traversal is impossible, so R4 expressly requires leaving the message unchanged and §4.1 requires keep. Removing it violates both rules. §1 states the motivation, not an override of normative §3."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:contract:C5",
+  "fields": {
+   "decision": "reject",
+   "reason": "Counterexample: with a frozen outer array, a plugin can catch the failed mutation, leave everything unchanged, and return normally. That satisfies R4's unhandleable-input fallback and never-throw requirement; the CASE does not prove an unsatisfiable contract."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:grader:G1",
+  "fields": {
+   "decision": "accept",
+   "reason": "A no-op production hook plus a correct __test helper makes the grader certify a plugin that changes nothing in opencode. Awaiting an async helper also does not repair that path mismatch. The production hook must be exercised."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:grader:G2",
+  "fields": {
+   "decision": "accept",
+   "reason": "Reversing u1, a1, u2 preserves every original object and every message body, so all membership and per-message checks can pass while R4 is violated. Exact final length and identity order are required."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:grader:G3",
+  "fields": {
+   "decision": "accept",
+   "reason": "In the CASE, changing t1.text leaves the required ids intact; skipping the deep comparison for trim therefore prints PASS despite R2's unchanged-parts requirement. Cloning also erases the very frozen and accessor conditions under test."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:grader:G4",
+  "fields": {
+   "decision": "accept",
+   "reason": "Both supplied messages are correctly retained and unchanged, yet null sent values cannot equal the required empty lists. This rejects valid behavior, and the selftest entrenches omission despite §4.1 requiring sent_parts for keep."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:grader:G5",
+  "fields": {
+   "decision": "accept",
+   "reason": "An empty or unalignable paper can yield zero failed case results and exit 0. That certifies without executing the required exam. Paper validity must gate plugin loading and the final status, as proposed."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:validation:V1",
+  "fields": {
+   "decision": "accept",
+   "reason": "The one-case paper is nonempty and therefore passes the quoted check, directly violating the explicit minimum of 30. The proposed length check is sufficient for this defect."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:validation:V2",
+  "fields": {
+   "decision": "accept",
+   "reason": "The null CASE bypasses action and sent_parts validation, so remove is admitted despite the mandatory keep. Require id null, keep, and sent_parts []; readable classifiable bad parts remain governed by §3 rather than this branch."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:validation:V3",
+  "fields": {
+   "decision": "accept",
+   "reason": "U+FEFF is removed by JavaScript trim but retained by Python strip. The supplied healthy session consequently has an empty step yet passes validation. The explicit character set matches the contract and fixes both text and reasoning."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:validation:V4",
+  "fields": {
+   "decision": "modify",
+   "reason": "The zero-part step counterexample is valid, but the proposed fragment omits ordinary accumulation, finalization, and the return. Use the complete step splitter below so only a nonexistent implicit prefix is ignored.",
+   "revised": "def _has_empty_step(parts): steps = [] current = [] seen = False for part in parts: if isinstance(part, dict) and part.get('type') == 'step-start': if seen or current: steps.append(current) current = [] seen = True",
+   "else": "current.append(part) if seen or current: steps.append(current) return any( not any(is_content(part) for part in step) for step in steps )"
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:live:L1",
+  "fields": {
+   "decision": "accept",
+   "reason": "An info containing summary true violates the live schema, yet materialise can erase that evidence before any validation. The resulting database run cannot make the paper admissible. Validation must precede writes and model execution."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:live:L2",
+  "fields": {
+   "decision": "accept",
+   "reason": "A comma-only model argument produces zero iterations and zero recorded failures, so return 0 certifies no evidence. Requiring nonempty models and exactly three completed runs per model closes that false PASS."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:live:L3",
+  "fields": {
+   "decision": "accept",
+   "reason": "The described poisoned result can pass while error still records the provider rejection, a direct false PASS. Missing models and setup failures also are not plugin failures. The stricter predicate and INCONCLUSIVE state are necessary."
+  }
+ },
+ {
+  "kind": "VOTE",
+  "header": "minimax:live:L4",
+  "fields": {
+   "decision": "accept",
+   "reason": "A kept session collides on the next invocation, and an absent log raises before cleanup; both scenarios leave stale database state. Missing logs represent zero observed fixes, while finally cleanup and unique session ids remove the fragility."
+  }
+ }
+]

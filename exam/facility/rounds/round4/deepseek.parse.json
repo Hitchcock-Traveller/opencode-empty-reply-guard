@@ -1,0 +1,41 @@
+{
+ "usable": true,
+ "errors": [],
+ "signoff": "approve",
+ "vote_b6": "adopt",
+ "h11": [
+  {
+   "item": 1,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 2,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 3,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 4,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 5,
+   "decision": "confirm",
+   "reason": ""
+  },
+  {
+   "item": 6,
+   "decision": "confirm",
+   "reason": ""
+  }
+ ],
+ "objections": [],
+ "oracle_filename": "oracle.mjs",
+ "oracle_source": "export default function sanitize(messages) {\n  try {\n    if (!Array.isArray(messages)) {\n      return messages;\n    }\n\n    const removeIndices = [];\n    const trimActions = [];\n\n    for (let i = 0; i < messages.length; i += 1) {\n      let message;\n      try {\n        message = messages[i];\n      } catch (err) {\n        continue;\n      }\n\n      const action = computeAction(message);\n\n      if (action.action === \"remove\") {\n        removeIndices.push(i);\n      } else if (action.action === \"trim\") {\n        trimActions.push({\n          parts: action.parts,\n          keepIndices: action.keepIndices,\n        });\n      }\n    }\n\n    if (removeIndices.length > 0) {\n      try {\n        for (let i = removeIndices.length - 1; i >= 0; i -= 1) {\n          messages.splice(removeIndices[i], 1);\n        }\n      } catch (err) {\n        // Leave the messages array unchanged when mutation fails.\n      }\n    }\n\n    for (const trimAction of trimActions) {\n      const parts = trimAction.parts;\n      const keepSet = new Set(trimAction.keepIndices);\n      const removePartIndices = [];\n\n      for (let i = 0; i < parts.length; i += 1) {\n        if (!keepSet.has(i)) {\n          removePartIndices.push(i);\n        }\n      }\n\n      if (removePartIndices.length > 0) {\n        try {\n          for (let i = removePartIndices.length - 1; i >= 0; i -= 1) {\n            parts.splice(removePartIndices[i], 1);\n          }\n        } catch (err) {\n          // Leave this parts array unchanged when mutation fails.\n        }\n      }\n    }\n\n    return messages;\n  } catch (err) {\n    return messages;\n  }\n}\n\nfunction computeAction(message) {\n  try {\n    if (message === null || typeof message !== \"object\") {\n      return { action: \"keep\" };\n    }\n\n    const info = message.info;\n    if (info === null || typeof info !== \"object\") {\n      return { action: \"keep\" };\n    }\n\n    if (info.role !== \"assistant\") {\n      return { action: \"keep\" };\n    }\n    if (info.summary === true) {\n      return { action: \"keep\" };\n    }\n    if (info.mode === \"compaction\") {\n      return { action: \"keep\" };\n    }\n\n    const parts = message.parts;\n    if (!Array.isArray(parts)) {\n      return { action: \"keep\" };\n    }\n\n    const partObjects = [];\n    const partTypes = [];\n\n    for (let i = 0; i < parts.length; i += 1) {\n      const part = parts[i];\n      if (part === null || typeof part !== \"object\") {\n        return { action: \"keep\" };\n      }\n      const type = part.type;\n      if (typeof type !== \"string\") {\n        return { action: \"keep\" };\n      }\n      partObjects.push(part);\n      partTypes.push(type);\n    }\n\n    const steps = splitSteps(partTypes);\n    const content = partObjects.map((part, index) =>\n      isContentPart(part, partTypes[index])\n    );\n    const nonEmptySteps = steps.filter((step) =>\n      step.some((index) => content[index])\n    );\n\n    if (steps.length === 0 || nonEmptySteps.length === 0) {\n      return { action: \"remove\" };\n    }\n\n    if (nonEmptySteps.length < steps.length) {\n      const keepIndices = [];\n      for (const step of nonEmptySteps) {\n        for (const index of step) {\n          keepIndices.push(index);\n        }\n      }\n      return { action: \"trim\", parts, keepIndices };\n    }\n\n    return { action: \"keep\" };\n  } catch (err) {\n    return { action: \"keep\" };\n  }\n}\n\nfunction splitSteps(types) {\n  const steps = [];\n  let current = null;\n\n  for (let i = 0; i < types.length; i += 1) {\n    const type = types[i];\n    if (type === \"step-start\") {\n      if (current !== null) {\n        steps.push(current);\n        current = null;\n      }\n      current = [i];\n    } else {\n      if (current === null) {\n        current = [];\n      }\n      current.push(i);\n    }\n  }\n\n  if (current !== null) {\n    steps.push(current);\n  }\n\n  return steps;\n}\n\nfunction isContentPart(part, type) {\n  switch (type) {\n    case \"step-start\":\n    case \"step-finish\":\n    case \"snapshot\":\n    case \"patch\":\n      return false;\n    case \"text\":\n      return isNonBlankString(part.text);\n    case \"tool\":\n    case \"file\":\n      return true;\n    case \"reasoning\":\n    case \"step-reasoning\":\n      return isNonBlankString(part.text) || hasSignature(part);\n    default:\n      return true;\n  }\n}\n\nfunction isNonBlankString(value) {\n  return typeof value === \"string\" && value.trim() !== \"\";\n}\n\nfunction hasSignature(part) {\n  const signature = part.signature;\n  if (signature !== null && signature !== undefined) {\n    return true;\n  }\n\n  const metadata = part.metadata;\n  if (metadata !== null && metadata !== undefined) {\n    const anthropic = metadata.anthropic;\n    if (anthropic !== null && anthropic !== undefined) {\n      const anthropicSignature = anthropic.signature;\n      if (anthropicSignature !== null && anthropicSignature !== undefined) {\n        return true;\n      }\n    }\n  }\n\n  return false;\n}\n"
+}
