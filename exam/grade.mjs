@@ -472,6 +472,31 @@ async function selftest(pluginSource) {
       onlyBadOk = onlyBadOracle.status === 1 && p.disputed === 0 && p.failed === 1 && onlyBadOracle.stderr.includes("NOT used");
     } catch { onlyBadOk = false; }
     check(onlyBadOk, `an oracle that fails the 36-case gate is not used for cross-checking (exit ${onlyBadOracle.status})`);
+
+    // C6: every case is admissible but deliberately has the legal alternative to the outcome required by A5.
+    // The oracle therefore disputes all 30; no actual plugin verdict exists and the CLI must not claim success.
+    const allDisputedPaper = { live_sessions: validLiveForCli(), cases: Array.from({ length: 30 }, (_, index) => ({
+      name: `all-disputed-${index}`,
+      messages: [{ info: { id: `disputed-${index}`, role: "assistant" }, parts: [] }],
+      expected: [{ id: `disputed-${index}`, action: "keep", sent_parts: [] }],
+    })) };
+    const allDisputedPath = join(folder, "all-disputed.json");
+    writeFileSync(allDisputedPath, JSON.stringify(allDisputedPaper));
+    const allDisputedRun = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--exclude-invalid-cases",
+      "--oracle", kimiOracle, "--json", allDisputedPath], { encoding: "utf8", env });
+    let allDisputedOk = false;
+    let allDisputedDetail = "";
+    try {
+      const p = JSON.parse(allDisputedRun.stdout).papers[0];
+      const combinedOutput = allDisputedRun.stdout + allDisputedRun.stderr;
+      allDisputedOk = allDisputedRun.status === 3 && !/ALL[^\r\n]*PASS/.test(combinedOutput)
+        && allDisputedRun.stderr.includes("NOT GRADABLE")
+        && p.passed === 0 && p.failed === 0 && p.disputed === allDisputedPaper.cases.length
+        && p.cases.length === allDisputedPaper.cases.length
+        && p.cases.every((entry) => entry.admissible === true && entry.disputed === true);
+      if (!allDisputedOk) allDisputedDetail = ` (exit ${allDisputedRun.status}, parsed: ${JSON.stringify({ passed: p?.passed, failed: p?.failed, disputed: p?.disputed })})`;
+    } catch (error) { allDisputedDetail = ` (stdout is not pure JSON: ${error.message}; exit ${allDisputedRun.status})`; }
+    check(allDisputedOk, `an all-disputed paper is not gradable: real CLI exits 3 with 30 disputed, zero decided, and no pass line${allDisputedDetail}`);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -539,6 +564,7 @@ async function main() {
   mkdirSync(join(repo, "exam", "results"), { recursive: true });
   let totalFailed = 0;
   let invalidPapersCount = 0;
+  let ungradablePapersCount = 0;
   const jsonOut = [];
   for (const [path, paper, fromJs] of [
     ...cli.jsonPaths.map((path) => [path, JSON.parse(readFileSync(path, "utf8")), false]),
@@ -575,6 +601,11 @@ async function main() {
       for (const error of outcome.paperErrors.slice(0, 12)) log(`  INVALID ${error}`);
       continue;
     }
+    if (outcome.passed + outcome.failed === 0) {
+      ungradablePapersCount += 1;
+      log(`${name}: PAPER NOT GRADABLE (0 cases decided; ${outcome.excluded} excluded, ${outcome.disputed} disputed) — no plugin verdict`);
+      continue;
+    }
     totalFailed += outcome.failed;
     if (cli.excludeInvalidCases && !fromJs) {
       log(`${name}: ${outcome.passed + outcome.failed} cases graded, ${outcome.passed} passed, ${outcome.failed} FAILED, ${outcome.excluded} excluded, ${outcome.disputed} disputed`);
@@ -584,15 +615,21 @@ async function main() {
     for (const item of gradedResults.filter((entry) => !entry.passed)) log(`  FAIL ${item.name}: ${item.problems[0]}`);
   }
   if (cli.json) {
-    console.error(invalidPapersCount ? `EXAM: ${invalidPapersCount} PAPER(S) INVALID — no plugin verdict`
-      : totalFailed ? `EXAM: ${totalFailed} CASE(S) FAILED` : `EXAM: ALL GRADED CASES PASS`);
+    if (invalidPapersCount) console.error(`EXAM: ${invalidPapersCount} PAPER(S) INVALID — no plugin verdict`);
+    if (ungradablePapersCount) console.error(`EXAM: ${ungradablePapersCount} PAPER(S) NOT GRADABLE — no plugin verdict`);
+    if (!invalidPapersCount && !ungradablePapersCount) {
+      console.error(totalFailed ? `EXAM: ${totalFailed} CASE(S) FAILED` : `EXAM: ALL GRADED CASES PASS`);
+    }
     process.stdout.write(JSON.stringify({ papers: jsonOut }) + "\n");
   } else {
     if (invalidPapersCount) console.log(`EXAM: ${invalidPapersCount} PAPER(S) INVALID — no plugin verdict`);
-    else if (totalFailed) console.log(`EXAM: ${totalFailed} CASE(S) FAILED`);
-    else console.log(cli.excludeInvalidCases ? "EXAM: ALL GRADED CASES PASS" : "EXAM: ALL CASES PASS");
+    if (ungradablePapersCount) console.log(`EXAM: ${ungradablePapersCount} PAPER(S) NOT GRADABLE — no plugin verdict`);
+    if (!invalidPapersCount && !ungradablePapersCount) {
+      if (totalFailed) console.log(`EXAM: ${totalFailed} CASE(S) FAILED`);
+      else console.log(cli.excludeInvalidCases ? "EXAM: ALL GRADED CASES PASS" : "EXAM: ALL CASES PASS");
+    }
   }
-  process.exit(invalidPapersCount ? 3 : totalFailed ? 1 : 0);
+  process.exit((invalidPapersCount || ungradablePapersCount) ? 3 : totalFailed ? 1 : 0);
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url).toLowerCase() === resolve(process.argv[1]).toLowerCase();
