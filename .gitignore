@@ -3,3 +3,6 @@ __pycache__/
 *.log
 .vscode/
 .idea/
+exam/papers/raw/
+exam/facility/rounds/*.txt
+.omo/
