@@ -366,6 +366,27 @@ async function freshInstance(tag, logFile) {
   return (await import("data:text/javascript;base64," + Buffer.from(pluginSource + `\n// instance: ${tag}\n`).toString("base64"))).default;
 }
 
+test("contract A1: reasoning-prefixed unknown types remain content through the production hook", async (t) => {
+  // Test 7 above is the control: exact "reasoning" with empty unsigned text is still removed.
+  const previousLog = process.env.EMPTY_REPLY_GUARD_LOG;
+  try {
+    const Plugin = await freshInstance("reasoning-near-neighbors", join(logDir, "reasoning-near-neighbors.log"));
+    const hook = (await Plugin())["experimental.chat.messages.transform"];
+    for (const type of ["reasoning-custom", "reasoning_", "reasoning-x"]) {
+      await t.test(type, async () => {
+        const messages = [message("a", "assistant", [{ id: "s", type: "step-start" }, { id: "r", type, text: "" }])];
+        const before = clone(messages);
+        const output = { messages };
+        await hook({}, output);
+        assert.equal(output.messages.length, 1, "the unknown part type makes the assistant message content-bearing");
+        assert.deepEqual(output.messages, before, "the whole message, including its empty text, stays unchanged");
+      });
+    }
+  } finally {
+    process.env.EMPTY_REPLY_GUARD_LOG = previousLog;
+  }
+});
+
 test("robustness: 20,000 mixed messages are sanitized quickly and stay in order", () => {
   const messages = syntheticSession(20000, 7);
   const order = ids(messages);

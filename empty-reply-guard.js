@@ -126,7 +126,7 @@ function hasEffectiveContent(part) {
   if (!part || typeof part !== "object") return false;
   const type = partType(part);
   if (type === "text") return nonEmpty(part.text);
-  if (type === "reasoning" || type === "step-reasoning" || type.startsWith("reasoning-") || type.startsWith("reasoning_")) {
+  if (type === "reasoning" || type === "step-reasoning") {
     return nonEmpty(part.text) || isSigned(part);
   }
   if (isToolType(type) || type === "file") return true;
