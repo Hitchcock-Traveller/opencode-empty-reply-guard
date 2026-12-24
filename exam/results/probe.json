@@ -1,0 +1,13 @@
+[
+ {
+  "exit": 0,
+  "seconds": 55,
+  "reply": "OK",
+  "replied": true,
+  "fixes": 0,
+  "error": "",
+  "stderr": "\u001b[0m\r\n> Sisyphus - ultraworker · k3.1-pro\r\n\u001b[0m\r\n",
+  "log_exists": true,
+  "probe": "P4 empty-type-step"
+ }
+]

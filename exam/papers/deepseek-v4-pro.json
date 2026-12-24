@@ -1,0 +1,3511 @@
+{
+ "examiner_note": "Ambiguities: (1) The brief says malformed input is kept, but a strict reading of the content-bearing rules could let an assistant message with only non-object or missing-type parts be treated as empty and removed; I followed the exam instruction to keep malformed messages. (2) sent_parts for malformed messages with non-array or non-object parts has no ids; I used [] for those keep entries. (3) R3 summary/mode exemptions may still allow empty assistant messages to reach a provider that does not understand those opencode-specific fields, which is potentially unsafe. (4) 'Non-blank' relies on JavaScript trim semantics, so non-ASCII whitespace such as NBSP and em space counts as whitespace.",
+ "cases": [
+  {
+   "name": "ordinary-multi-step-tools-keep",
+   "intent": "ordinary conversation with multiple steps and tool must be deep-equal unchanged",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "Please run a command then answer."
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "reasoning",
+       "text": "I should run ls"
+      },
+      {
+       "id": "p4",
+       "type": "text",
+       "text": "I will run it."
+      },
+      {
+       "id": "p5",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_1",
+       "state": {
+        "status": "completed",
+        "input": {
+         "command": "ls"
+        },
+        "output": "file.txt",
+        "title": "ls"
+       }
+      },
+      {
+       "id": "p6",
+       "type": "step-finish",
+       "reason": "tool-calls"
+      },
+      {
+       "id": "p7",
+       "type": "step-start"
+      },
+      {
+       "id": "p8",
+       "type": "text",
+       "text": "The command showed file.txt"
+      },
+      {
+       "id": "p9",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p10",
+       "type": "text",
+       "text": "What did it show?"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p11",
+       "type": "step-start"
+      },
+      {
+       "id": "p12",
+       "type": "text",
+       "text": "It showed file.txt"
+      },
+      {
+       "id": "p13",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "keep",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6",
+      "p7",
+      "p8",
+      "p9"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p10"
+     ]
+    },
+    {
+     "id": "a2",
+     "action": "keep",
+     "sent_parts": [
+      "p11",
+      "p12",
+      "p13"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ordinary-bookkeeping-keep",
+   "intent": "snapshot and patch never count as content but ordinary non-empty steps keep them unchanged",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "update"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "snapshot"
+      },
+      {
+       "id": "p4",
+       "type": "patch"
+      },
+      {
+       "id": "p5",
+       "type": "text",
+       "text": "done"
+      },
+      {
+       "id": "p6",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p7",
+       "type": "text",
+       "text": "good"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p8",
+       "type": "step-start"
+      },
+      {
+       "id": "p9",
+       "type": "text",
+       "text": "yes"
+      },
+      {
+       "id": "p10",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "keep",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p7"
+     ]
+    },
+    {
+     "id": "a2",
+     "action": "keep",
+     "sent_parts": [
+      "p8",
+      "p9",
+      "p10"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "aborted-start-step-trim",
+   "intent": "empty first step must be removed while keeping later non-empty step",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "start"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "text",
+       "text": "real"
+      },
+      {
+       "id": "p6",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p7",
+       "type": "text",
+       "text": "after"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "trim",
+     "sent_parts": [
+      "p4",
+      "p5",
+      "p6"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p7"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "aborted-middle-step-trim",
+   "intent": "empty middle step must be removed without disturbing earlier or later non-empty steps",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "go"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "text",
+       "text": "first"
+      },
+      {
+       "id": "p4",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p5",
+       "type": "step-start"
+      },
+      {
+       "id": "p6",
+       "type": "reasoning",
+       "text": "   "
+      },
+      {
+       "id": "p7",
+       "type": "step-start"
+      },
+      {
+       "id": "p8",
+       "type": "text",
+       "text": "third"
+      },
+      {
+       "id": "p9",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p10",
+       "type": "text",
+       "text": "done"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "trim",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p4",
+      "p7",
+      "p8",
+      "p9"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p10"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "aborted-end-and-multiple-empty-trim",
+   "intent": "several trailing empty steps are removed leaving only first non-empty step",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "begin"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "text",
+       "text": "keep"
+      },
+      {
+       "id": "p4",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p5",
+       "type": "step-start"
+      },
+      {
+       "id": "p6",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "p7",
+       "type": "step-start"
+      },
+      {
+       "id": "p8",
+       "type": "text",
+       "text": "   "
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p9",
+       "type": "text",
+       "text": "end"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "trim",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p4"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p9"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "all-empty-steps-remove",
+   "intent": "assistant whose every step is contentless must be removed entirely",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "text",
+       "text": "   "
+      },
+      {
+       "id": "p6",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p7",
+       "type": "text",
+       "text": "next"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "remove"
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p7"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "implicit-first-step-trim",
+   "intent": "parts before any step-start form an implicit step; empty implicit and non-empty implicit behaviors must be correct",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "pre"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "text",
+       "text": "pre-step content"
+      },
+      {
+       "id": "p3",
+       "type": "step-start"
+      },
+      {
+       "id": "p4",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "p5",
+       "type": "step-start"
+      },
+      {
+       "id": "p6",
+       "type": "text",
+       "text": "after step"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p7",
+       "type": "text",
+       "text": "again"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p8",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "p9",
+       "type": "step-start"
+      },
+      {
+       "id": "p10",
+       "type": "text",
+       "text": "real"
+      },
+      {
+       "id": "p11",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u3",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p12",
+       "type": "text",
+       "text": "after"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "trim",
+     "sent_parts": [
+      "p2",
+      "p5",
+      "p6"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p7"
+     ]
+    },
+    {
+     "id": "a2",
+     "action": "trim",
+     "sent_parts": [
+      "p9",
+      "p10",
+      "p11"
+     ]
+    },
+    {
+     "id": "u3",
+     "action": "keep",
+     "sent_parts": [
+      "p12"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "whitespace-blank-vs-visible",
+   "intent": "ASCII and non-ASCII whitespace-only text are empty, but whitespace plus visible char is content",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": " "
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "text",
+       "text": "   "
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "text",
+       "text": "  "
+      },
+      {
+       "id": "p6",
+       "type": "step-start"
+      },
+      {
+       "id": "p7",
+       "type": "text",
+       "text": " hello "
+      },
+      {
+       "id": "p8",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p9",
+       "type": "text",
+       "text": "done"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "trim",
+     "sent_parts": [
+      "p6",
+      "p7",
+      "p8"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p9"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unicode-line-and-figure-space-blank",
+   "intent": "line separator and figure space are removed by JS trim, so whitespace-only text is blank; adding visible char makes it content",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "start"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "text",
+       "text": "  "
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "text",
+       "text": " x "
+      },
+      {
+       "id": "p6",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p7",
+       "type": "text",
+       "text": "end"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "trim",
+     "sent_parts": [
+      "p4",
+      "p5",
+      "p6"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p7"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "signed-empty-reasoning-content",
+   "intent": "empty reasoning counts as content only when it carries a signature; metadata and top-level signatures both count",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "think"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "step-reasoning",
+       "text": ""
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "reasoning",
+       "text": "",
+       "metadata": {
+        "anthropic": {
+         "signature": "sig1"
+        }
+       }
+      },
+      {
+       "id": "p6",
+       "type": "step-start"
+      },
+      {
+       "id": "p7",
+       "type": "step-reasoning",
+       "text": "   "
+      },
+      {
+       "id": "p8",
+       "type": "step-start"
+      },
+      {
+       "id": "p9",
+       "type": "reasoning",
+       "text": "",
+       "signature": "top-sig"
+      },
+      {
+       "id": "p10",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p11",
+       "type": "text",
+       "text": "after"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "trim",
+     "sent_parts": [
+      "p4",
+      "p5",
+      "p8",
+      "p9",
+      "p10"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p11"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unsigned-empty-reasoning-remove",
+   "intent": "unsigned empty and whitespace-only reasoning are not content, so all-empty assistant is removed",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hello"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "reasoning",
+       "text": "   "
+      },
+      {
+       "id": "p6",
+       "type": "step-start"
+      },
+      {
+       "id": "p7",
+       "type": "text",
+       "text": "   "
+      },
+      {
+       "id": "p8",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p9",
+       "type": "text",
+       "text": "end"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "remove"
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p9"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "consecutive-step-starts-empty",
+   "intent": "consecutive step-start parts create zero-part empty steps; only non-empty step parts remain",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "start"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "text",
+       "text": "keep1"
+      },
+      {
+       "id": "p4",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p5",
+       "type": "step-start"
+      },
+      {
+       "id": "p6",
+       "type": "step-start"
+      },
+      {
+       "id": "p7",
+       "type": "step-start"
+      },
+      {
+       "id": "p8",
+       "type": "text",
+       "text": "keep2"
+      },
+      {
+       "id": "p9",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p10",
+       "type": "text",
+       "text": "end"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "trim",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p4",
+      "p7",
+      "p8",
+      "p9"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p10"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tool-states-all-content-bearing",
+   "messages": [
+    {
+     "info": {
+      "id": "u13",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hello"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a13",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_1",
+       "state": {
+        "status": "completed",
+        "input": {},
+        "output": "ok",
+        "title": "bash"
+       }
+      },
+      {
+       "id": "p4",
+       "type": "tool",
+       "tool": "read",
+       "callID": "call_2",
+       "state": {
+        "status": "pending"
+       }
+      },
+      {
+       "id": "p5",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_3",
+       "state": {
+        "status": "error",
+        "error": "boom"
+       }
+      },
+      {
+       "id": "p6",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_4",
+       "state": {
+        "status": "missing"
+       }
+      },
+      {
+       "id": "p7",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_5",
+       "state": null
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u13",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a13",
+     "action": "keep",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6",
+      "p7"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tool-broken-state-trims-empty-steps",
+   "messages": [
+    {
+     "info": {
+      "id": "u14",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "ok"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a14",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_missing",
+       "state": {
+        "status": "missing"
+       }
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p6",
+       "type": "step-start"
+      },
+      {
+       "id": "p7",
+       "type": "text",
+       "text": "   "
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u14",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a14",
+     "action": "trim",
+     "sent_parts": [
+      "p2",
+      "p3"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unknown-type-content-bearing",
+   "messages": [
+    {
+     "info": {
+      "id": "u15",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hello"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a15",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "mystery-future",
+       "payload": 1
+      },
+      {
+       "id": "p4",
+       "type": "another-unknown",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u15",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a15",
+     "action": "keep",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p4"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "missing-type-nonstring-type-empty-assistant-removed",
+   "messages": [
+    {
+     "info": {
+      "id": "u16",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a16",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": 123,
+       "text": "visible"
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u16",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a16",
+     "action": "remove"
+    }
+   ]
+  },
+  {
+   "name": "unknown-type-vs-missing-type-trim",
+   "messages": [
+    {
+     "info": {
+      "id": "u17",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a17",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "future-plugin",
+       "data": "x"
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5"
+      },
+      {
+       "id": "p6",
+       "type": true
+      },
+      {
+       "id": "p7",
+       "type": "step-start"
+      },
+      {
+       "id": "p8",
+       "type": "text",
+       "text": "\t "
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u17",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a17",
+     "action": "trim",
+     "sent_parts": [
+      "p2",
+      "p3"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "summary-true-empty-steps-kept",
+   "messages": [
+    {
+     "info": {
+      "id": "u18",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a18",
+      "role": "assistant",
+      "summary": true
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "text",
+       "text": "   "
+      },
+      {
+       "id": "p4",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p5",
+       "type": "step-start"
+      },
+      {
+       "id": "p6",
+       "type": "reasoning",
+       "text": "   "
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u18",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a18",
+     "action": "keep",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "mode-compaction-mixed-and-empty-kept",
+   "messages": [
+    {
+     "info": {
+      "id": "u19",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a19",
+      "role": "assistant",
+      "mode": "compaction"
+     },
+     "parts": []
+    },
+    {
+     "info": {
+      "id": "b19",
+      "role": "assistant",
+      "mode": "compaction"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "text",
+       "text": "kept"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u19",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a19",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "b19",
+     "action": "keep",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p4",
+      "p5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "summary-true-empty-parts-kept",
+   "messages": [
+    {
+     "info": {
+      "id": "u20",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a20",
+      "role": "assistant",
+      "summary": true
+     },
+     "parts": []
+    }
+   ],
+   "expected": [
+    {
+     "id": "u20",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a20",
+     "action": "keep",
+     "sent_parts": []
+    }
+   ]
+  },
+  {
+   "name": "user-messages-all-kinds-keep",
+   "messages": [
+    {
+     "info": {
+      "id": "u21a",
+      "role": "user"
+     },
+     "parts": []
+    },
+    {
+     "info": {
+      "id": "u21b",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": ""
+      },
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "file",
+       "mime": "text/plain",
+       "url": "file://x"
+      },
+      {
+       "id": "p4",
+       "type": "agent",
+       "agent": "x"
+      },
+      {
+       "id": "p5",
+       "type": "compaction"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u21c",
+      "role": "assistant "
+     },
+     "parts": []
+    }
+   ],
+   "expected": [
+    {
+     "id": "u21a",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "u21b",
+     "action": "keep",
+     "sent_parts": [
+      "p1",
+      "p2",
+      "p3",
+      "p4",
+      "p5"
+     ]
+    },
+    {
+     "id": "u21c",
+     "action": "keep",
+     "sent_parts": []
+    }
+   ]
+  },
+  {
+   "name": "malformed-null-entry-missing-info",
+   "messages": [
+    {
+     "info": {
+      "id": "u22a",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    },
+    null,
+    {
+     "parts": [
+      {
+       "id": "p2",
+       "type": "text",
+       "text": "should stay"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a22",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p3",
+       "type": "step-start"
+      },
+      {
+       "id": "p4",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u22a",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": null,
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": null,
+     "action": "keep",
+     "sent_parts": [
+      "p2"
+     ]
+    },
+    {
+     "id": "a22",
+     "action": "remove"
+    }
+   ]
+  },
+  {
+   "name": "malformed-parts-not-array",
+   "messages": [
+    {
+     "info": {
+      "id": "u23",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a23a",
+      "role": "assistant"
+     },
+     "parts": "not-an-array"
+    },
+    {
+     "info": {
+      "id": "a23b",
+      "role": "assistant"
+     },
+     "parts": null
+    },
+    {
+     "info": {
+      "id": "a23c",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u23",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a23a",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "a23b",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "a23c",
+     "action": "keep",
+     "sent_parts": [
+      "p2",
+      "p3"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "malformed-non-object-parts-kept-with-content",
+   "messages": [
+    {
+     "info": {
+      "id": "u24",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a24a",
+      "role": "assistant"
+     },
+     "parts": [
+      null,
+      {
+       "id": "p2",
+       "type": "text",
+       "text": "ok"
+      },
+      42,
+      "bad"
+     ]
+    },
+    {
+     "info": {
+      "id": "a24b",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p3",
+       "type": "text",
+       "text": "   "
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a24c",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p4",
+       "type": "text",
+       "text": "ok"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u24",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a24a",
+     "action": "keep",
+     "sent_parts": [
+      "p2"
+     ]
+    },
+    {
+     "id": "a24b",
+     "action": "remove"
+    },
+    {
+     "id": "a24c",
+     "action": "keep",
+     "sent_parts": [
+      "p4"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "c3-25-realistic-long-session-aborted-step",
+   "intent": "A realistic long session where one assistant message has a leading empty aborted step and a later non-empty step; naive implementations may remove the whole message or keep the empty step.",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "Hello"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "reasoning",
+       "text": "I should say hi"
+      },
+      {
+       "id": "p4",
+       "type": "text",
+       "text": "Hi!"
+      },
+      {
+       "id": "p5",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p6",
+       "type": "text",
+       "text": "Run ls"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p7",
+       "type": "step-start"
+      },
+      {
+       "id": "p8",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_1",
+       "state": {
+        "status": "completed",
+        "input": {},
+        "output": "file.txt",
+        "title": "ls"
+       }
+      },
+      {
+       "id": "p9",
+       "type": "step-finish",
+       "reason": "tool-calls"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u3",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p10",
+       "type": "text",
+       "text": "What did you do?"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a3",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p11",
+       "type": "step-start"
+      },
+      {
+       "id": "p12",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "p13",
+       "type": "step-start"
+      },
+      {
+       "id": "p14",
+       "type": "text",
+       "text": "OK"
+      },
+      {
+       "id": "p15",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "keep",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p4",
+      "p5"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p6"
+     ]
+    },
+    {
+     "id": "a2",
+     "action": "keep",
+     "sent_parts": [
+      "p7",
+      "p8",
+      "p9"
+     ]
+    },
+    {
+     "id": "u3",
+     "action": "keep",
+     "sent_parts": [
+      "p10"
+     ]
+    },
+    {
+     "id": "a3",
+     "action": "trim",
+     "sent_parts": [
+      "p13",
+      "p14",
+      "p15"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "c3-26-malformed-mixed-inputs",
+   "intent": "Malformed messages must be left unchanged and must not crash processing of surrounding messages; naive implementations may throw or remove malformed assistant-like messages.",
+   "messages": [
+    null,
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "normal"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "m3"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "text",
+       "text": "missing role"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u4",
+      "role": "user"
+     },
+     "parts": "oops"
+    },
+    {
+     "info": {
+      "id": "u5",
+      "role": "user"
+     },
+     "parts": [
+      "oops"
+     ]
+    },
+    {
+     "info": {
+      "id": "u6",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p3",
+       "type": "text",
+       "text": "tail"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": null,
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "m3",
+     "action": "keep",
+     "sent_parts": [
+      "p2"
+     ]
+    },
+    {
+     "id": "u4",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "u5",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "u6",
+     "action": "keep",
+     "sent_parts": [
+      "p3"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "c3-27-unknown-and-missing-type-parts",
+   "intent": "Unknown part types count as content; missing or non-string type parts are never content, so assistant messages with only those are empty and removed.",
+   "messages": [
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "content"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "custom-unknown"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a3",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p3",
+       "type": "step-start"
+      },
+      {
+       "id": "p4",
+       "type": "custom-unknown"
+      },
+      {
+       "id": "p5",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a4",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p6",
+       "type": "step-start"
+      },
+      {
+       "id": "p7"
+      },
+      {
+       "id": "p8",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a5",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p9",
+       "type": 42
+      },
+      {
+       "id": "p10",
+       "type": "text",
+       "text": "x"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a6",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p11",
+       "type": "snapshot"
+      },
+      {
+       "id": "p12"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a2",
+     "action": "keep",
+     "sent_parts": [
+      "p2"
+     ]
+    },
+    {
+     "id": "a3",
+     "action": "keep",
+     "sent_parts": [
+      "p3",
+      "p4",
+      "p5"
+     ]
+    },
+    {
+     "id": "a4",
+     "action": "remove"
+    },
+    {
+     "id": "a5",
+     "action": "keep",
+     "sent_parts": [
+      "p9",
+      "p10"
+     ]
+    },
+    {
+     "id": "a6",
+     "action": "remove"
+    }
+   ]
+  },
+  {
+   "name": "c3-28-summary-compaction-empty-keep",
+   "intent": "Assistant messages with summary true or mode compaction are exempt from removal even when empty; user empty messages also remain.",
+   "messages": [
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant",
+      "summary": true
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "step-start"
+      },
+      {
+       "id": "p2",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant",
+      "mode": "compaction"
+     },
+     "parts": []
+    },
+    {
+     "info": {
+      "id": "u3",
+      "role": "user"
+     },
+     "parts": []
+    },
+    {
+     "info": {
+      "id": "a4",
+      "role": "assistant",
+      "summary": true,
+      "mode": "compaction"
+     },
+     "parts": [
+      {
+       "id": "p3",
+       "type": "step-start"
+      },
+      {
+       "id": "p4",
+       "type": "text",
+       "text": "   "
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a1",
+     "action": "keep",
+     "sent_parts": [
+      "p1",
+      "p2"
+     ]
+    },
+    {
+     "id": "a2",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "u3",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "a4",
+     "action": "keep",
+     "sent_parts": [
+      "p3",
+      "p4"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "c3-29-whitespace-signed-reasoning",
+   "intent": "Whitespace-only text/reasoning is empty unless a signature exists; non-ASCII whitespace must trim to empty.",
+   "messages": [
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "step-start"
+      },
+      {
+       "id": "p2",
+       "type": "reasoning",
+       "text": "   "
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p3",
+       "type": "step-start"
+      },
+      {
+       "id": "p4",
+       "type": "text",
+       "text": "  "
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a3",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p5",
+       "type": "step-start"
+      },
+      {
+       "id": "p6",
+       "type": "text",
+       "text": " x"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a4",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p7",
+       "type": "step-start"
+      },
+      {
+       "id": "p8",
+       "type": "reasoning",
+       "text": "   ",
+       "metadata": {
+        "anthropic": {
+         "signature": "sig"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a5",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p9",
+       "type": "step-start"
+      },
+      {
+       "id": "p10",
+       "type": "reasoning",
+       "text": "",
+       "signature": null
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a6",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p11",
+       "type": "step-start"
+      },
+      {
+       "id": "p12",
+       "type": "reasoning",
+       "text": "",
+       "signature": 0
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a7",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p13",
+       "type": "step-start"
+      },
+      {
+       "id": "p14",
+       "type": "text",
+       "text": " \t\n"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a8",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p15",
+       "type": "step-start"
+      },
+      {
+       "id": "p16",
+       "type": "step-reasoning",
+       "text": "",
+       "metadata": {
+        "anthropic": {
+         "signature": "legacy"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a1",
+     "action": "remove"
+    },
+    {
+     "id": "a2",
+     "action": "remove"
+    },
+    {
+     "id": "a3",
+     "action": "keep",
+     "sent_parts": [
+      "p5",
+      "p6"
+     ]
+    },
+    {
+     "id": "a4",
+     "action": "keep",
+     "sent_parts": [
+      "p7",
+      "p8"
+     ]
+    },
+    {
+     "id": "a5",
+     "action": "remove"
+    },
+    {
+     "id": "a6",
+     "action": "keep",
+     "sent_parts": [
+      "p11",
+      "p12"
+     ]
+    },
+    {
+     "id": "a7",
+     "action": "remove"
+    },
+    {
+     "id": "a8",
+     "action": "keep",
+     "sent_parts": [
+      "p15",
+      "p16"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "c3-30-tool-parts-every-state",
+   "intent": "Any tool part is content-bearing regardless of state shape or missing fields, so all these assistant messages survive.",
+   "messages": [
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "step-start"
+      },
+      {
+       "id": "p2",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_1",
+       "state": {
+        "status": "pending"
+       }
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p3",
+       "type": "step-start"
+      },
+      {
+       "id": "p4",
+       "type": "tool",
+       "tool": "read",
+       "callID": "call_2",
+       "state": {
+        "status": "completed",
+        "input": {},
+        "output": "out",
+        "title": "read"
+       }
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a3",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p5",
+       "type": "step-start"
+      },
+      {
+       "id": "p6",
+       "type": "tool",
+       "callID": "call_3"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a4",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p7",
+       "type": "step-start"
+      },
+      {
+       "id": "p8",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_4",
+       "state": {
+        "status": "error"
+       }
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a5",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p9",
+       "type": "step-start"
+      },
+      {
+       "id": "p10",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_5",
+       "state": "broken-string"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a6",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p11",
+       "type": "step-start"
+      },
+      {
+       "id": "p12",
+       "type": "tool",
+       "callID": "call_6",
+       "state": null
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a7",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p13",
+       "type": "step-start"
+      },
+      {
+       "id": "p14",
+       "type": "tool",
+       "callID": "call_7"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a1",
+     "action": "keep",
+     "sent_parts": [
+      "p1",
+      "p2"
+     ]
+    },
+    {
+     "id": "a2",
+     "action": "keep",
+     "sent_parts": [
+      "p3",
+      "p4"
+     ]
+    },
+    {
+     "id": "a3",
+     "action": "keep",
+     "sent_parts": [
+      "p5",
+      "p6"
+     ]
+    },
+    {
+     "id": "a4",
+     "action": "keep",
+     "sent_parts": [
+      "p7",
+      "p8"
+     ]
+    },
+    {
+     "id": "a5",
+     "action": "keep",
+     "sent_parts": [
+      "p9",
+      "p10"
+     ]
+    },
+    {
+     "id": "a6",
+     "action": "keep",
+     "sent_parts": [
+      "p11",
+      "p12"
+     ]
+    },
+    {
+     "id": "a7",
+     "action": "keep",
+     "sent_parts": [
+      "p13",
+      "p14"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "c3-31-multiple-empty-steps-implicit",
+   "intent": "Covers empty steps at start, middle, end, multiple empty steps, implicit first step before any step-start, and all-empty removal.",
+   "messages": [
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "pre-step"
+      },
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "text",
+       "text": "post"
+      },
+      {
+       "id": "p6",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p7",
+       "type": "text",
+       "text": "   "
+      },
+      {
+       "id": "p8",
+       "type": "step-start"
+      },
+      {
+       "id": "p9",
+       "type": "text",
+       "text": "real"
+      },
+      {
+       "id": "p10",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a3",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p11",
+       "type": "text",
+       "text": "keep"
+      },
+      {
+       "id": "p12",
+       "type": "step-start"
+      },
+      {
+       "id": "p13",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p14",
+       "type": "step-start"
+      },
+      {
+       "id": "p15",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a4",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p16",
+       "type": "step-start"
+      },
+      {
+       "id": "p17",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p18",
+       "type": "step-start"
+      },
+      {
+       "id": "p19",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a5",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p20",
+       "type": "text",
+       "text": "only"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a6",
+      "role": "assistant"
+     },
+     "parts": []
+    }
+   ],
+   "expected": [
+    {
+     "id": "a1",
+     "action": "trim",
+     "sent_parts": [
+      "p1",
+      "p4",
+      "p5",
+      "p6"
+     ]
+    },
+    {
+     "id": "a2",
+     "action": "trim",
+     "sent_parts": [
+      "p8",
+      "p9",
+      "p10"
+     ]
+    },
+    {
+     "id": "a3",
+     "action": "trim",
+     "sent_parts": [
+      "p11"
+     ]
+    },
+    {
+     "id": "a4",
+     "action": "remove"
+    },
+    {
+     "id": "a5",
+     "action": "keep",
+     "sent_parts": [
+      "p20"
+     ]
+    },
+    {
+     "id": "a6",
+     "action": "remove"
+    }
+   ]
+  }
+ ],
+ "live_sessions": [
+  {
+   "name": "poison-leading-aborted-step",
+   "kind": "poisoned",
+   "why_dead_without_plugin": "The last assistant message has a leading content-less step containing only empty reasoning before a later non-empty step.",
+   "history": [
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "Hello"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "reasoning",
+       "text": "I will greet"
+      },
+      {
+       "type": "text",
+       "text": "Hi there!"
+      },
+      {
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "Again?"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "text",
+       "text": "OK."
+      },
+      {
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "new_user_message": "Reply with exactly: OK."
+  },
+  {
+   "name": "poison-trailing-aborted-step",
+   "kind": "poisoned",
+   "why_dead_without_plugin": "The last assistant message has a non-empty first step followed by a trailing content-less step containing only empty reasoning.",
+   "history": [
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "Hello"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "text",
+       "text": "Hi"
+      },
+      {
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "Tell me another"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "text",
+       "text": "First"
+      },
+      {
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "new_user_message": "Reply with exactly: OK."
+  },
+  {
+   "name": "healthy-tool-conversation",
+   "kind": "healthy",
+   "history": [
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "List files."
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_1",
+       "state": {
+        "status": "completed",
+        "input": {},
+        "output": "file.txt",
+        "title": "ls"
+       }
+      },
+      {
+       "type": "step-finish",
+       "reason": "tool-calls"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "Read file.txt"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "tool",
+       "tool": "read",
+       "callID": "call_2",
+       "state": {
+        "status": "completed",
+        "input": {},
+        "output": "hello",
+        "title": "read"
+       }
+      },
+      {
+       "type": "step-finish",
+       "reason": "tool-calls"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "What did it say?"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "text",
+       "text": "It said hello."
+      },
+      {
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "new_user_message": "Reply with exactly: OK."
+  }
+ ]
+}

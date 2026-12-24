@@ -1,0 +1,21 @@
+{
+ "examiner": "paper",
+ "cases": 0,
+ "passed": 0,
+ "failed": 0,
+ "excluded": 0,
+ "disputed": 0,
+ "oracle_gates": [],
+ "invalid": [
+  "live_sessions must contain exactly three sessions"
+ ],
+ "excluded_cases": [],
+ "disputed_cases": [],
+ "milliseconds": 2,
+ "graded_with": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\empty-reply-guard.js",
+ "plugin_sha256": "43eb48f30a2c2f4938ef168d02dee5dded93c5dac9d884dfe25ba01938d2816e",
+ "grader_sha256": "35d2c9503f0e20c1aa47bf61fb3b9f3fdcefda9bef00889e3275b3f197f08b86",
+ "validator_sha256": "f620649a9b84d6c8c5fc0f1f6b27308afdf731b08e6a37a323160d74875be74b",
+ "examiner_note": "golden paper (grader selftest)",
+ "results": []
+}

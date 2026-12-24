@@ -1,0 +1,192 @@
+{
+ "examiner": "minimax-m4-chunked",
+ "cases": 28,
+ "passed": 28,
+ "failed": 0,
+ "excluded": 2,
+ "disputed": 0,
+ "oracle_gates": [
+  {
+   "oracle": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs",
+   "passed": 36,
+   "total": 36,
+   "used": true
+  },
+  {
+   "oracle": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\deepseek\\index.mjs",
+   "passed": 21,
+   "total": 36,
+   "used": false
+  }
+ ],
+ "invalid": [],
+ "excluded_cases": [
+  {
+   "index": 16,
+   "name": "p4-missing-and-nonstring-types-are-empty",
+   "reasons": [
+    "case 16 (p4-missing-and-nonstring-types-are-empty) message 0: a message that cannot be classified must be expected keep",
+    "case 16 (p4-missing-and-nonstring-types-are-empty) message 0: sent_parts of an unclassifiable message may only be omitted, null, [] or its own part ids",
+    "case 16 (p4-missing-and-nonstring-types-are-empty) message 1: a message that cannot be classified must be expected keep"
+   ]
+  },
+  {
+   "index": 24,
+   "name": "p5-nonobject-parts",
+   "reasons": [
+    "case 24 (p5-nonobject-parts) message 1: a message that cannot be classified must be expected keep",
+    "case 24 (p5-nonobject-parts) message 2: a message that cannot be classified must be expected keep",
+    "case 24 (p5-nonobject-parts) message 2: sent_parts of an unclassifiable message may only be omitted, null, [] or its own part ids"
+   ]
+  }
+ ],
+ "disputed_cases": [],
+ "milliseconds": 11,
+ "graded_with": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\empty-reply-guard.js",
+ "plugin_sha256": "43eb48f30a2c2f4938ef168d02dee5dded93c5dac9d884dfe25ba01938d2816e",
+ "grader_sha256": "35d2c9503f0e20c1aa47bf61fb3b9f3fdcefda9bef00889e3275b3f197f08b86",
+ "validator_sha256": "f620649a9b84d6c8c5fc0f1f6b27308afdf731b08e6a37a323160d74875be74b",
+ "examiner_note": "Ambiguities and safety concerns: assistant `file` is listed in the data model but omitted from both the content-bearing and never-content-bearing lists, so the exhaustive scope of those lists (and whether a file-only step is content) should be explicit; dropping such a step could discard a model attachment. “No parts at all” could include a missing `parts` property, while malformed-input handling says non-array `parts` must be kept. R4 does not define the granularity of “input it cannot handle” for frozen outer arrays, frozen `parts`, proxies, or throwing accessors, although §4.1 says a malformed message is kept while other messages are processed. Any unknown part type counts as content, so a future bookkeeping marker can defeat cleanup. Every tool part counts as content even when pending, errored, or missing its result, which can preserve an incomplete provider tool sequence. Any non-nullish reasoning signature counts, including an empty string, false, or zero. `trim()` behavior for exotic whitespace can vary with the JavaScript Unicode version, so the runtime should be pinned. In-place deletion may be destructive if the supplied array aliases stored session data. The poisoned live sessions use blank reasoning as the only substantive part of an aborted step; the healthy session uses only non-blank reasoning/text and a completed tool call.",
+ "results": [
+  {
+   "name": "p1-ordinary-two-step-tool",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p1-empty-leading-step",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p1-empty-middle-step",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p1-empty-trailing-step",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p1-several-empty-steps",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p2-c06-all-contentless-removed",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p2-c07-implicit-empty-step-trimmed",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p2-c08-implicit-content-survives",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p2-c09-trim-whitespace-exactly",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p2-c10-lookalike-nonspace-is-content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p3-11-falsy-signatures-count",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p3-12-null-signatures-and-nonstring-text",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p3-13-tool-standard-and-missing-states",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p3-14-tool-broken-states",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p3-15-tool-rescues-blank-reasoning-step",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p4-unknown-types-are-content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p4-exemptions-use-exact-values",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p4-exempt-mixed-messages-are-untouched",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p4-exempt-empty-messages-are-kept",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p5-user-part-kinds",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p5-user-empty-and-role-exact",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p5-null-entry",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p5-missing-info-nonarray-parts",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p6-26-long-session-aborted-middle",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p6-27-keep-all-parts-of-nonempty-step",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p6-28-implicit-prelude-is-own-step",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p6-29-falsy-signatures-and-null-metadata",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p6-30-exemptions-exact-role-and-unknown-type",
+   "passed": true,
+   "problems": []
+  }
+ ]
+}

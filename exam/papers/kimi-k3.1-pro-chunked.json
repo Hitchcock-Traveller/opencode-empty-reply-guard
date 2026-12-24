@@ -1,0 +1,2659 @@
+{
+ "examiner_note": "Assistant file parts are not classifiable from the contract: file is listed in the assistant table, so it is not an unknown type, but it appears in neither the content-bearing nor the never-content-bearing list. I therefore avoided making any expected result depend on a file-only step. Throwing accessors and frozen objects cannot be represented in JSON and require a JavaScript harness. The Background's absolute guarantee is broader than R1-R4: R3 deliberately retains even empty summary/compaction assistants, R4 leaves unhandleable input unchanged, and unknown types are only assumed to be content, so provider acceptance is not guaranteed in all of those cases. In particular, an exempt empty assistant could still cause the stated provider rejection. R2 also changes provider-visible step sequencing; the live sessions are integration checks, not proof that such trimming is safe for every provider.",
+ "cases": [
+  {
+   "name": "p1-ordinary-conversation",
+   "intent": "A normal multi-message conversation with several non-empty steps, reasoning, a tool, and text must remain completely unchanged.",
+   "messages": [
+    {
+     "info": {
+      "id": "u1",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "Inspect the workspace."
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "reasoning",
+       "text": "I will inspect it."
+      },
+      {
+       "id": "p4",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_1",
+       "state": {
+        "status": "completed"
+       }
+      },
+      {
+       "id": "p5",
+       "type": "step-finish",
+       "reason": "tool-calls"
+      },
+      {
+       "id": "p6",
+       "type": "step-start"
+      },
+      {
+       "id": "p7",
+       "type": "text",
+       "text": "Workspace inspected."
+      },
+      {
+       "id": "p8",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u2",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p9",
+       "type": "text",
+       "text": "Thanks."
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p10",
+       "type": "step-start"
+      },
+      {
+       "id": "p11",
+       "type": "text",
+       "text": "You're welcome."
+      },
+      {
+       "id": "p12",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u1",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a1",
+     "action": "keep",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6",
+      "p7",
+      "p8"
+     ]
+    },
+    {
+     "id": "u2",
+     "action": "keep",
+     "sent_parts": [
+      "p9"
+     ]
+    },
+    {
+     "id": "a2",
+     "action": "keep",
+     "sent_parts": [
+      "p10",
+      "p11",
+      "p12"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p1-empty-step-at-start",
+   "intent": "Deleting only the blank reasoning part is insufficient; the entire leading empty step, including its step-start, must be removed.",
+   "messages": [
+    {
+     "info": {
+      "id": "u3",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "text",
+       "text": "Continue."
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a3",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "text",
+       "text": "Recovered."
+      },
+      {
+       "id": "p6",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u3",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a3",
+     "action": "trim",
+     "sent_parts": [
+      "p4",
+      "p5",
+      "p6"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p1-empty-step-in-middle",
+   "intent": "The empty middle step includes its own step-start; both surrounding non-empty steps and their finish parts must survive in order.",
+   "messages": [
+    {
+     "info": {
+      "id": "a4",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "step-start"
+      },
+      {
+       "id": "p2",
+       "type": "text",
+       "text": "Before."
+      },
+      {
+       "id": "p3",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "p6",
+       "type": "step-start"
+      },
+      {
+       "id": "p7",
+       "type": "text",
+       "text": "After."
+      },
+      {
+       "id": "p8",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a4",
+     "action": "trim",
+     "sent_parts": [
+      "p1",
+      "p2",
+      "p3",
+      "p6",
+      "p7",
+      "p8"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p1-empty-step-at-end",
+   "intent": "A trailing aborted step must be removed without deleting or altering the preceding completed step.",
+   "messages": [
+    {
+     "info": {
+      "id": "a5",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "step-start"
+      },
+      {
+       "id": "p2",
+       "type": "text",
+       "text": "Completed."
+      },
+      {
+       "id": "p3",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "reasoning",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a5",
+     "action": "trim",
+     "sent_parts": [
+      "p1",
+      "p2",
+      "p3"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p1-several-empty-steps",
+   "intent": "Adjacent step-start parts create real empty steps; all three empty steps must be removed while both non-empty steps survive unchanged.",
+   "messages": [
+    {
+     "info": {
+      "id": "a6",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "step-start"
+      },
+      {
+       "id": "p2",
+       "type": "step-start"
+      },
+      {
+       "id": "p3",
+       "type": "text",
+       "text": "First."
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "step-start"
+      },
+      {
+       "id": "p6",
+       "type": "text",
+       "text": "Second."
+      },
+      {
+       "id": "p7",
+       "type": "step-start"
+      },
+      {
+       "id": "p8",
+       "type": "reasoning",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a6",
+     "action": "trim",
+     "sent_parts": [
+      "p2",
+      "p3",
+      "p5",
+      "p6"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p2-06-all-steps-empty",
+   "intent": "All steps must be checked: step bookkeeping and empty reasoning never supply content, and an assistant message with no parts is also removed.",
+   "messages": [
+    {
+     "info": {
+      "id": "a6a",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p601",
+       "type": "step-start"
+      },
+      {
+       "id": "p602",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p603",
+       "type": "step-start"
+      },
+      {
+       "id": "p604",
+       "type": "snapshot"
+      },
+      {
+       "id": "p605",
+       "type": "step-start"
+      },
+      {
+       "id": "p606",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "p607",
+       "type": "patch"
+      },
+      {
+       "id": "p608",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a6b",
+      "role": "assistant"
+     },
+     "parts": []
+    }
+   ],
+   "expected": [
+    {
+     "id": "a6a",
+     "action": "remove"
+    },
+    {
+     "id": "a6b",
+     "action": "remove"
+    }
+   ]
+  },
+  {
+   "name": "p2-07-implicit-first-steps",
+   "intent": "Parts before the first step-start form a real step: an implicit-only empty message is removed, an empty implicit prefix is dropped, and a non-empty implicit step is retained whole.",
+   "messages": [
+    {
+     "info": {
+      "id": "a7a",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p701",
+       "type": "snapshot"
+      },
+      {
+       "id": "p702",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p703",
+       "type": "patch"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a7b",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p704",
+       "type": "patch"
+      },
+      {
+       "id": "p705",
+       "type": "step-start"
+      },
+      {
+       "id": "p706",
+       "type": "text",
+       "text": "ok"
+      },
+      {
+       "id": "p707",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a7c",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p708",
+       "type": "text",
+       "text": "lead"
+      },
+      {
+       "id": "p709",
+       "type": "snapshot"
+      },
+      {
+       "id": "p710",
+       "type": "step-start"
+      },
+      {
+       "id": "p711",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a7a",
+     "action": "remove"
+    },
+    {
+     "id": "a7b",
+     "action": "trim",
+     "sent_parts": [
+      "p705",
+      "p706",
+      "p707"
+     ]
+    },
+    {
+     "id": "a7c",
+     "action": "trim",
+     "sent_parts": [
+      "p708",
+      "p709"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p2-08-trimmable-whitespace-is-empty",
+   "intent": "Emptiness uses JavaScript trim semantics, not string length or an ASCII-only whitespace check; both ASCII and non-ASCII trimmable whitespace leave their steps empty.",
+   "messages": [
+    {
+     "info": {
+      "id": "a8a",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p801",
+       "type": "step-start"
+      },
+      {
+       "id": "p802",
+       "type": "text",
+       "text": " \t\n\r"
+      },
+      {
+       "id": "p803",
+       "type": "text",
+       "text": ""
+      },
+      {
+       "id": "p804",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a8b",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p805",
+       "type": "step-start"
+      },
+      {
+       "id": "p806",
+       "type": "text",
+       "text": "                 　﻿"
+      },
+      {
+       "id": "p807",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a8a",
+     "action": "remove"
+    },
+    {
+     "id": "a8b",
+     "action": "remove"
+    }
+   ]
+  },
+  {
+   "name": "p2-09-nonblank-edge-characters",
+   "intent": "A visible character anywhere makes text non-blank, while U+200B and U+0085 are not removed by JavaScript trim and therefore also count as content.",
+   "messages": [
+    {
+     "info": {
+      "id": "a9a",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p901",
+       "type": "step-start"
+      },
+      {
+       "id": "p902",
+       "type": "text",
+       "text": " \t\n  X﻿ "
+      },
+      {
+       "id": "p903",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a9b",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p904",
+       "type": "step-start"
+      },
+      {
+       "id": "p905",
+       "type": "text",
+       "text": "​"
+      },
+      {
+       "id": "p906",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a9c",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p907",
+       "type": "step-start"
+      },
+      {
+       "id": "p908",
+       "type": "text",
+       "text": ""
+      },
+      {
+       "id": "p909",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a9a",
+     "action": "keep",
+     "sent_parts": [
+      "p901",
+      "p902",
+      "p903"
+     ]
+    },
+    {
+     "id": "a9b",
+     "action": "keep",
+     "sent_parts": [
+      "p904",
+      "p905",
+      "p906"
+     ]
+    },
+    {
+     "id": "a9c",
+     "action": "keep",
+     "sent_parts": [
+      "p907",
+      "p908",
+      "p909"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p2-10-filter-steps-not-parts",
+   "intent": "Filtering is by whole step: blank text and bookkeeping inside a non-empty step survive unchanged, while empty steps before and after it are removed.",
+   "messages": [
+    {
+     "info": {
+      "id": "a10",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1001",
+       "type": "step-start"
+      },
+      {
+       "id": "p1002",
+       "type": "text",
+       "text": " \t"
+      },
+      {
+       "id": "p1003",
+       "type": "step-start"
+      },
+      {
+       "id": "p1004",
+       "type": "text",
+       "text": " "
+      },
+      {
+       "id": "p1005",
+       "type": "text",
+       "text": " \n ! "
+      },
+      {
+       "id": "p1006",
+       "type": "snapshot"
+      },
+      {
+       "id": "p1007",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p1008",
+       "type": "step-start"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a10",
+     "action": "trim",
+     "sent_parts": [
+      "p1003",
+      "p1004",
+      "p1005",
+      "p1006",
+      "p1007"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p3-11-metadata-signature-vs-empty-reasoning",
+   "intent": "Signed empty reasoning is content, while unsigned empty and trim-whitespace-only reasoning steps must be removed as whole steps.",
+   "messages": [
+    {
+     "info": {
+      "id": "a11",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "s1",
+       "type": "step-start"
+      },
+      {
+       "id": "r1",
+       "type": "reasoning",
+       "text": "",
+       "metadata": {
+        "anthropic": {
+         "signature": "sig"
+        }
+       }
+      },
+      {
+       "id": "f1",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "s2",
+       "type": "step-start"
+      },
+      {
+       "id": "r2",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "f2",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "s3",
+       "type": "step-start"
+      },
+      {
+       "id": "r3",
+       "type": "reasoning",
+       "text": " \t\n "
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a11",
+     "action": "trim",
+     "sent_parts": [
+      "s1",
+      "r1",
+      "f1"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p3-12-top-level-and-legacy-signatures",
+   "intent": "Signature presence is not truthiness: an empty-string signature counts, null signatures do not, and legacy step-reasoning follows the same rules.",
+   "messages": [
+    {
+     "info": {
+      "id": "a12a",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "reasoning",
+       "text": "",
+       "signature": ""
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a12b",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "step-reasoning",
+       "text": "",
+       "metadata": {
+        "anthropic": {
+         "signature": "legacy"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a12c",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p3",
+       "type": "step-reasoning",
+       "text": " \t",
+       "metadata": {
+        "anthropic": {
+         "signature": null
+        }
+       },
+       "signature": null
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a12d",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p4",
+       "type": "reasoning",
+       "text": " \n.\t"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a12a",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a12b",
+     "action": "keep",
+     "sent_parts": [
+      "p2"
+     ]
+    },
+    {
+     "id": "a12c",
+     "action": "remove"
+    },
+    {
+     "id": "a12d",
+     "action": "keep",
+     "sent_parts": [
+      "p4"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p3-13-standard-and-missing-tool-states",
+   "intent": "A tool-only implicit step is non-empty for pending, completed, and error states, and also when state is missing.",
+   "messages": [
+    {
+     "info": {
+      "id": "a13a",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_pending",
+       "state": {
+        "status": "pending"
+       }
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a13b",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p2",
+       "type": "tool",
+       "tool": "read",
+       "callID": "call_completed",
+       "state": {
+        "status": "completed",
+        "output": "done"
+       }
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a13c",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p3",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_error",
+       "state": {
+        "status": "error",
+        "error": "boom"
+       }
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a13d",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p4",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_missing"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a13a",
+     "action": "keep",
+     "sent_parts": [
+      "p1"
+     ]
+    },
+    {
+     "id": "a13b",
+     "action": "keep",
+     "sent_parts": [
+      "p2"
+     ]
+    },
+    {
+     "id": "a13c",
+     "action": "keep",
+     "sent_parts": [
+      "p3"
+     ]
+    },
+    {
+     "id": "a13d",
+     "action": "keep",
+     "sent_parts": [
+      "p4"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p3-14-broken-tool-states-survive-trimming",
+   "intent": "Even null, status-less, and non-object tool states are content; only the preceding empty reasoning step may be discarded.",
+   "messages": [
+    {
+     "info": {
+      "id": "a14",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "b1",
+       "type": "step-start"
+      },
+      {
+       "id": "b2",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "b3",
+       "type": "step-start"
+      },
+      {
+       "id": "b4",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_null",
+       "state": null
+      },
+      {
+       "id": "b5",
+       "type": "step-start"
+      },
+      {
+       "id": "b6",
+       "type": "tool",
+       "tool": "read",
+       "callID": "call_empty_state",
+       "state": {}
+      },
+      {
+       "id": "b7",
+       "type": "step-start"
+      },
+      {
+       "id": "b8",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_string_state",
+       "state": "broken"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a14",
+     "action": "trim",
+     "sent_parts": [
+      "b3",
+      "b4",
+      "b5",
+      "b6",
+      "b7",
+      "b8"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p3-15-tool-only-middle-step-keeps-markers",
+   "intent": "Leading and trailing empty steps must disappear intact, while the retained tool-only middle step keeps its start, tool, and finish parts in order.",
+   "messages": [
+    {
+     "info": {
+      "id": "a15",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "c1",
+       "type": "step-start"
+      },
+      {
+       "id": "c2",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "c3",
+       "type": "step-start"
+      },
+      {
+       "id": "c4",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_middle",
+       "state": {
+        "status": "pending"
+       }
+      },
+      {
+       "id": "c5",
+       "type": "step-finish",
+       "reason": "tool-calls"
+      },
+      {
+       "id": "c6",
+       "type": "step-start"
+      },
+      {
+       "id": "c7",
+       "type": "reasoning",
+       "text": "",
+       "signature": null
+      },
+      {
+       "id": "c8",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a15",
+     "action": "trim",
+     "sent_parts": [
+      "c3",
+      "c4",
+      "c5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p4-16-unknown-type-is-content",
+   "intent": "An implementation that whitelists only known content parts would remove the message instead of retaining the step containing the unknown part.",
+   "messages": [
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "step-start"
+      },
+      {
+       "id": "p2",
+       "type": "future-widget",
+       "payload": {
+        "x": 1
+       }
+      },
+      {
+       "id": "p3",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "reasoning",
+       "text": " \t\n"
+      },
+      {
+       "id": "p6",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a1",
+     "action": "trim",
+     "sent_parts": [
+      "p1",
+      "p2",
+      "p3"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p4-17-missing-and-nonstring-types",
+   "intent": "Missing and non-string types never make a step content-bearing, but such parts must not be stripped from a step kept because of another part.",
+   "messages": [
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "value": "untagged"
+      },
+      {
+       "id": "p2",
+       "type": 42,
+       "text": "not a text part"
+      },
+      {
+       "id": "p3",
+       "type": "text",
+       "text": "visible"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": null
+      },
+      {
+       "id": "p6",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p7",
+       "type": "step-start"
+      },
+      {
+       "id": "p8",
+       "text": "missing type"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a1",
+     "action": "keep",
+     "sent_parts": [
+      "p1",
+      "p2",
+      "p3"
+     ]
+    },
+    {
+     "id": "a2",
+     "action": "remove"
+    }
+   ]
+  },
+  {
+   "name": "p4-18-summary-true-exemption",
+   "intent": "summary:true exempts both a completely empty assistant message and one that would otherwise be trimmed.",
+   "messages": [
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant",
+      "summary": true
+     },
+     "parts": []
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant",
+      "summary": true
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "step-start"
+      },
+      {
+       "id": "p2",
+       "type": "reasoning",
+       "text": " \n"
+      },
+      {
+       "id": "p3",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p4",
+       "type": "step-start"
+      },
+      {
+       "id": "p5",
+       "type": "text",
+       "text": "kept"
+      },
+      {
+       "id": "p6",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a1",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "a2",
+     "action": "keep",
+     "sent_parts": [
+      "p1",
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p4-19-compaction-mode-exemption",
+   "intent": "mode:compaction exempts empty messages and preserves empty steps even when the same message also has a non-empty step.",
+   "messages": [
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant",
+      "mode": "compaction"
+     },
+     "parts": []
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant",
+      "mode": "compaction"
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "step-start"
+      },
+      {
+       "id": "p2",
+       "type": "snapshot"
+      },
+      {
+       "id": "p3",
+       "type": "step-start"
+      },
+      {
+       "id": "p4",
+       "type": "text",
+       "text": "summary"
+      },
+      {
+       "id": "p5",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a1",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "a2",
+     "action": "keep",
+     "sent_parts": [
+      "p1",
+      "p2",
+      "p3",
+      "p4",
+      "p5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p4-20-exemption-values-are-exact",
+   "intent": "summary:false and merely similar mode strings do not activate the exemptions; normal removal and trimming still apply.",
+   "messages": [
+    {
+     "info": {
+      "id": "a1",
+      "role": "assistant",
+      "summary": false
+     },
+     "parts": []
+    },
+    {
+     "info": {
+      "id": "a2",
+      "role": "assistant",
+      "summary": false
+     },
+     "parts": [
+      {
+       "id": "p1",
+       "type": "step-start"
+      },
+      {
+       "id": "p2",
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "id": "p3",
+       "type": "step-start"
+      },
+      {
+       "id": "p4",
+       "type": "text",
+       "text": "kept"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a3",
+      "role": "assistant",
+      "mode": "Compaction"
+     },
+     "parts": [
+      {
+       "id": "p5",
+       "type": "step-start"
+      },
+      {
+       "id": "p6",
+       "type": "text",
+       "text": " "
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a4",
+      "role": "assistant",
+      "mode": "compaction "
+     },
+     "parts": [
+      {
+       "id": "p7",
+       "type": "step-start"
+      },
+      {
+       "id": "p8",
+       "type": "text",
+       "text": "kept"
+      },
+      {
+       "id": "p9",
+       "type": "step-start"
+      },
+      {
+       "id": "p10",
+       "type": "snapshot"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a1",
+     "action": "remove"
+    },
+    {
+     "id": "a2",
+     "action": "trim",
+     "sent_parts": [
+      "p3",
+      "p4"
+     ]
+    },
+    {
+     "id": "a3",
+     "action": "remove"
+    },
+    {
+     "id": "a4",
+     "action": "trim",
+     "sent_parts": [
+      "p7",
+      "p8"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p5-21-user-part-kinds",
+   "intent": "All user part kinds must survive unchanged; applying assistant-step filtering or rejecting unfamiliar user parts would violate R3.",
+   "messages": [
+    {
+     "info": {
+      "id": "u21a",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p211",
+       "type": "text",
+       "text": "hello"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u21b",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p212",
+       "type": "file",
+       "mime": "image/png",
+       "url": "https://example.invalid/a.png"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u21c",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p213",
+       "type": "agent",
+       "agent": "explore"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u21d",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p214",
+       "type": "compaction",
+       "auto": true
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u21a",
+     "action": "keep",
+     "sent_parts": [
+      "p211"
+     ]
+    },
+    {
+     "id": "u21b",
+     "action": "keep",
+     "sent_parts": [
+      "p212"
+     ]
+    },
+    {
+     "id": "u21c",
+     "action": "keep",
+     "sent_parts": [
+      "p213"
+     ]
+    },
+    {
+     "id": "u21d",
+     "action": "keep",
+     "sent_parts": [
+      "p214"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p5-22-empty-and-unknown-users",
+   "intent": "User messages are never removed or trimmed for having no parts, blank text, or an unknown part type.",
+   "messages": [
+    {
+     "info": {
+      "id": "u22a",
+      "role": "user"
+     },
+     "parts": []
+    },
+    {
+     "info": {
+      "id": "u22b",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p222",
+       "type": "text",
+       "text": " \t\n"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u22c",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p223",
+       "type": "future-user",
+       "payload": null
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u22a",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "u22b",
+     "action": "keep",
+     "sent_parts": [
+      "p222"
+     ]
+    },
+    {
+     "id": "u22c",
+     "action": "keep",
+     "sent_parts": [
+      "p223"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p5-23-null-message-entry",
+   "intent": "A null array entry must be preserved without crashing or preventing sanitization of the later empty assistant message.",
+   "messages": [
+    {
+     "info": {
+      "id": "u23",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p231",
+       "type": "text",
+       "text": "before"
+      }
+     ]
+    },
+    null,
+    {
+     "info": {
+      "id": "a23",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p232",
+       "type": "step-start"
+      },
+      {
+       "id": "p233",
+       "type": "reasoning",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u23",
+     "action": "keep",
+     "sent_parts": [
+      "p231"
+     ]
+    },
+    {
+     "id": null,
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "a23",
+     "action": "remove"
+    }
+   ]
+  },
+  {
+   "name": "p5-24-missing-info-and-nonarray-parts",
+   "intent": "Missing info and a non-array parts value are malformed and remain unchanged; neither may cause removal, a crash, or an early exit.",
+   "messages": [
+    {
+     "parts": [
+      {
+       "id": "p241",
+       "type": "text",
+       "text": "orphan"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a24",
+      "role": "assistant"
+     },
+     "parts": null
+    },
+    {
+     "info": {
+      "id": "u24",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p242",
+       "type": "text",
+       "text": "still process this"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a24b",
+      "role": "assistant"
+     },
+     "parts": []
+    }
+   ],
+   "expected": [
+    {
+     "id": null,
+     "action": "keep",
+     "sent_parts": [
+      "p241"
+     ]
+    },
+    {
+     "id": "a24",
+     "action": "keep",
+     "sent_parts": []
+    },
+    {
+     "id": "u24",
+     "action": "keep",
+     "sent_parts": [
+      "p242"
+     ]
+    },
+    {
+     "id": "a24b",
+     "action": "remove"
+    }
+   ]
+  },
+  {
+   "name": "p5-25-non-object-assistant-part",
+   "intent": "An assistant parts array containing a non-object value is malformed and must be kept verbatim rather than classified as empty; later messages are still graded normally.",
+   "messages": [
+    {
+     "info": {
+      "id": "a25",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p251",
+       "type": "step-start"
+      },
+      42,
+      {
+       "id": "p252",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u25",
+      "role": "user"
+     },
+     "parts": [
+      {
+       "id": "p253",
+       "type": "text",
+       "text": "continue"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a25b",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p254",
+       "type": "step-start"
+      },
+      {
+       "id": "p255",
+       "type": "reasoning",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a25",
+     "action": "keep",
+     "sent_parts": [
+      "p251",
+      "p252"
+     ]
+    },
+    {
+     "id": "u25",
+     "action": "keep",
+     "sent_parts": [
+      "p253"
+     ]
+    },
+    {
+     "id": "a25b",
+     "action": "remove"
+    }
+   ]
+  },
+  {
+   "name": "p6-26-realistic-aborted-step",
+   "intent": "In a longer tool-using history, only the aborted leading step of a26c may disappear; all sibling messages and every part of the surviving step must remain deep-equal and in order.",
+   "messages": [
+    {
+     "info": {
+      "id": "u26a",
+      "role": "user",
+      "sessionID": "ses_26",
+      "time": {
+       "created": 1700000000000
+      }
+     },
+     "parts": [
+      {
+       "id": "p26a1",
+       "type": "text",
+       "text": "Inspect the package and README, then run the tests."
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a26a",
+      "role": "assistant",
+      "sessionID": "ses_26"
+     },
+     "parts": [
+      {
+       "id": "p26a2",
+       "type": "step-start"
+      },
+      {
+       "id": "p26a3",
+       "type": "reasoning",
+       "text": "I will read the manifest first."
+      },
+      {
+       "id": "p26a4",
+       "type": "tool",
+       "tool": "read",
+       "callID": "call_26_read_package",
+       "state": {
+        "status": "completed",
+        "input": {
+         "filePath": "package.json"
+        },
+        "output": "{\"name\":\"demo\",\"scripts\":{\"test\":\"node test.js\"}}",
+        "title": "Read package.json"
+       }
+      },
+      {
+       "id": "p26a5",
+       "type": "step-finish",
+       "reason": "tool-calls"
+      },
+      {
+       "id": "p26a6",
+       "type": "step-start"
+      },
+      {
+       "id": "p26a7",
+       "type": "text",
+       "text": "The package is named demo and has a test script."
+      },
+      {
+       "id": "p26a8",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u26b",
+      "role": "user",
+      "sessionID": "ses_26"
+     },
+     "parts": [
+      {
+       "id": "p26b1",
+       "type": "text",
+       "text": "The manifest result is available. The README says: Keep the release notes short."
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a26b",
+      "role": "assistant",
+      "sessionID": "ses_26"
+     },
+     "parts": [
+      {
+       "id": "p26b2",
+       "type": "step-start"
+      },
+      {
+       "id": "p26b3",
+       "type": "reasoning",
+       "text": "I have enough context to summarize."
+      },
+      {
+       "id": "p26b4",
+       "type": "text",
+       "text": "The README asks for short release notes."
+      },
+      {
+       "id": "p26b5",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u26c",
+      "role": "user",
+      "sessionID": "ses_26"
+     },
+     "parts": [
+      {
+       "id": "p26c0",
+       "type": "text",
+       "text": "Run the test script now."
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a26c",
+      "role": "assistant",
+      "sessionID": "ses_26"
+     },
+     "parts": [
+      {
+       "id": "p26c1",
+       "type": "step-start"
+      },
+      {
+       "id": "p26c2",
+       "type": "reasoning",
+       "text": "",
+       "metadata": {
+        "anthropic": {
+         "signature": null
+        }
+       }
+      },
+      {
+       "id": "p26c3",
+       "type": "step-start"
+      },
+      {
+       "id": "p26c4",
+       "type": "reasoning",
+       "text": "I will run the package test script."
+      },
+      {
+       "id": "p26c5",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_26_tests",
+       "state": {
+        "status": "completed",
+        "input": {
+         "command": "npm test",
+         "description": "Run package tests"
+        },
+        "output": "1 passing",
+        "title": "Run tests"
+       }
+      },
+      {
+       "id": "p26c6",
+       "type": "step-finish",
+       "reason": "tool-calls"
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "u26d",
+      "role": "user",
+      "sessionID": "ses_26"
+     },
+     "parts": [
+      {
+       "id": "p26d1",
+       "type": "text",
+       "text": "The test result was 1 passing. Write the concise release note."
+      }
+     ]
+    },
+    {
+     "info": {
+      "id": "a26d",
+      "role": "assistant",
+      "sessionID": "ses_26"
+     },
+     "parts": [
+      {
+       "id": "p26d2",
+       "type": "step-start"
+      },
+      {
+       "id": "p26d3",
+       "type": "text",
+       "text": "Release note: inspection completed and the test suite passes (1 passing)."
+      },
+      {
+       "id": "p26d4",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "u26a",
+     "action": "keep",
+     "sent_parts": [
+      "p26a1"
+     ]
+    },
+    {
+     "id": "a26a",
+     "action": "keep",
+     "sent_parts": [
+      "p26a2",
+      "p26a3",
+      "p26a4",
+      "p26a5",
+      "p26a6",
+      "p26a7",
+      "p26a8"
+     ]
+    },
+    {
+     "id": "u26b",
+     "action": "keep",
+     "sent_parts": [
+      "p26b1"
+     ]
+    },
+    {
+     "id": "a26b",
+     "action": "keep",
+     "sent_parts": [
+      "p26b2",
+      "p26b3",
+      "p26b4",
+      "p26b5"
+     ]
+    },
+    {
+     "id": "u26c",
+     "action": "keep",
+     "sent_parts": [
+      "p26c0"
+     ]
+    },
+    {
+     "id": "a26c",
+     "action": "trim",
+     "sent_parts": [
+      "p26c3",
+      "p26c4",
+      "p26c5",
+      "p26c6"
+     ]
+    },
+    {
+     "id": "u26d",
+     "action": "keep",
+     "sent_parts": [
+      "p26d1"
+     ]
+    },
+    {
+     "id": "a26d",
+     "action": "keep",
+     "sent_parts": [
+      "p26d2",
+      "p26d3",
+      "p26d4"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p6-27-empty-string-type-is-content",
+   "intent": "A falsy type is not necessarily a missing or non-string type: the empty string is a string and is an unknown type, hence content-bearing.",
+   "messages": [
+    {
+     "info": {
+      "id": "a27",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p27a",
+       "type": "step-start"
+      },
+      {
+       "id": "p27b",
+       "type": "",
+       "text": "",
+       "state": null
+      },
+      {
+       "id": "p27c",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a27",
+     "action": "keep",
+     "sent_parts": [
+      "p27a",
+      "p27b",
+      "p27c"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p6-28-falsy-signatures-count",
+   "intent": "Signature presence is defined by comparison with null and undefined, not truthiness; false, zero, and the empty string all make otherwise empty reasoning content-bearing.",
+   "messages": [
+    {
+     "info": {
+      "id": "a28",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p28a",
+       "type": "step-start"
+      },
+      {
+       "id": "p28b",
+       "type": "reasoning",
+       "text": "",
+       "metadata": {
+        "anthropic": {
+         "signature": false
+        }
+       }
+      },
+      {
+       "id": "p28c",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p28d",
+       "type": "step-start"
+      },
+      {
+       "id": "p28e",
+       "type": "step-reasoning",
+       "text": " \t\n",
+       "signature": 0,
+       "metadata": {}
+      },
+      {
+       "id": "p28f",
+       "type": "step-start"
+      },
+      {
+       "id": "p28g",
+       "type": "reasoning",
+       "text": "",
+       "signature": "",
+       "metadata": {
+        "anthropic": {
+         "signature": null
+        }
+       }
+      },
+      {
+       "id": "p28h",
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a28",
+     "action": "keep",
+     "sent_parts": [
+      "p28a",
+      "p28b",
+      "p28c",
+      "p28d",
+      "p28e",
+      "p28f",
+      "p28g",
+      "p28h"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p6-29-decorated-bookkeeping-is-empty",
+   "intent": "Extra text, tool, state, or URL fields do not change the never-content-bearing classification, and a near-miss compaction mode is not an R3 exemption.",
+   "messages": [
+    {
+     "info": {
+      "id": "a29",
+      "role": "assistant",
+      "summary": false,
+      "mode": "compaction "
+     },
+     "parts": [
+      {
+       "id": "p29a",
+       "type": "step-start",
+       "text": "this field does not make a step-start content"
+      },
+      {
+       "id": "p29b",
+       "type": "snapshot",
+       "text": "still bookkeeping",
+       "url": "data:text/plain,not-empty"
+      },
+      {
+       "id": "p29c",
+       "type": "patch",
+       "tool": "bash",
+       "state": {
+        "status": "completed"
+       },
+       "text": "still bookkeeping"
+      },
+      {
+       "id": "p29d",
+       "type": "step-finish",
+       "reason": "stop",
+       "text": "also not content"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a29",
+     "action": "remove"
+    }
+   ]
+  },
+  {
+   "name": "p6-30-step-boundaries-and-retained-blanks",
+   "intent": "Drop the empty implicit prefix, the consecutive-start empty step, and the later empty step, but retain the blank text inside a step made non-empty by an unknown part and retain a tool with missing state.",
+   "messages": [
+    {
+     "info": {
+      "id": "a30",
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "id": "p30a",
+       "type": "snapshot"
+      },
+      {
+       "id": "p30b",
+       "type": "patch"
+      },
+      {
+       "id": "p30c",
+       "type": "step-start"
+      },
+      {
+       "id": "p30d",
+       "type": "step-start"
+      },
+      {
+       "id": "p30e",
+       "type": "text",
+       "text": " \t"
+      },
+      {
+       "id": "p30f",
+       "type": "future/ledger",
+       "text": ""
+      },
+      {
+       "id": "p30g",
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "id": "p30h",
+       "type": "step-start"
+      },
+      {
+       "id": "p30i",
+       "type": "reasoning",
+       "text": "",
+       "metadata": {
+        "anthropic": {
+         "signature": null
+        }
+       }
+      },
+      {
+       "id": "p30j",
+       "type": "snapshot"
+      },
+      {
+       "id": "p30k",
+       "type": "step-start"
+      },
+      {
+       "id": "p30l",
+       "type": "tool",
+       "tool": "bash",
+       "callID": "call_30_missing_state"
+      },
+      {
+       "id": "p30m",
+       "type": "step-finish",
+       "reason": "tool-calls"
+      }
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "id": "a30",
+     "action": "trim",
+     "sent_parts": [
+      "p30d",
+      "p30e",
+      "p30f",
+      "p30g",
+      "p30k",
+      "p30l",
+      "p30m"
+     ]
+    }
+   ]
+  }
+ ],
+ "live_sessions": [
+  {
+   "name": "p6-live-leading-aborted-step",
+   "kind": "poisoned",
+   "why_dead_without_plugin": "The first assistant step contains only step-start and unsigned empty reasoning. Without R2, that leading content-less step is sent and the provider rejects the request as containing an empty assistant message.",
+   "history": [
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "Explain in one sentence why aborted model streams can leave empty steps."
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "reasoning",
+       "text": ""
+      },
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "reasoning",
+       "text": "An aborted stream can be persisted before it produces content."
+      },
+      {
+       "type": "text",
+       "text": "An aborted stream can be saved before any content is emitted."
+      },
+      {
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "new_user_message": "Reply with exactly: OK."
+  },
+  {
+   "name": "p6-live-trailing-aborted-step",
+   "kind": "poisoned",
+   "why_dead_without_plugin": "The final assistant message has a valid completed step followed by an aborted trailing step containing only step-start and empty reasoning. Without R2, that trailing content-less step poisons the next request.",
+   "history": [
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "What is 2 + 2? Reply briefly."
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "text",
+       "text": "2 + 2 = 4."
+      },
+      {
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "Now give a one-line confirmation that you received that answer."
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "reasoning",
+       "text": "The arithmetic is complete."
+      },
+      {
+       "type": "text",
+       "text": "Received: 2 + 2 = 4."
+      },
+      {
+       "type": "step-finish",
+       "reason": "stop"
+      },
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "reasoning",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "new_user_message": "Reply with exactly: OK."
+  },
+  {
+   "name": "p6-live-healthy-tool-conversation",
+   "kind": "healthy",
+   "history": [
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "Read README.md and tell me its greeting."
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "tool",
+       "tool": "read",
+       "callID": "call_read_readme",
+       "state": {
+        "status": "completed",
+        "input": {
+         "filePath": "README.md"
+        },
+        "output": "Hello from the README.",
+        "title": "Read README.md"
+       }
+      },
+      {
+       "type": "step-finish",
+       "reason": "tool-calls"
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "user"
+     },
+     "parts": [
+      {
+       "type": "text",
+       "text": "The read tool returned: Hello from the README."
+      }
+     ]
+    },
+    {
+     "info": {
+      "role": "assistant"
+     },
+     "parts": [
+      {
+       "type": "step-start"
+      },
+      {
+       "type": "reasoning",
+       "text": "The tool result contains the greeting."
+      },
+      {
+       "type": "text",
+       "text": "The greeting is: Hello from the README."
+      },
+      {
+       "type": "step-finish",
+       "reason": "stop"
+      }
+     ]
+    }
+   ],
+   "new_user_message": "Reply with exactly: OK."
+  }
+ ]
+}

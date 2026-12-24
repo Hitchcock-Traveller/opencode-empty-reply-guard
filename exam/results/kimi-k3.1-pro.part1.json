@@ -1,0 +1,88 @@
+{
+ "examiner": "kimi-k3.1-pro.part1",
+ "cases": 12,
+ "passed": 11,
+ "failed": 0,
+ "ungradeable": 1,
+ "milliseconds": 1,
+ "graded_with": "C:\\Users\\rog\\tools\\opencode-empty-reply-guard\\empty-reply-guard.js",
+ "plugin_sha256": "9b88d3e825379e5166ec4fa7b3ba425c505f6ceaf579810253e128dbcd89693a",
+ "grader_sha256": "df37714467338ac6fe175a3a67f313eaee2720bd5dc085b000baaf3a5b1d0c9a",
+ "examiner_note": "",
+ "results": [
+  {
+   "name": "01-ordinary-conversation-unchanged",
+   "intent": "A careless implementation might rewrite healthy messages, discard reasoning, or treat a tool-only step as empty.",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "02-multi-step-assistant-unchanged",
+   "intent": "Every step is non-empty, although one contains only a tool and another mixes bookkeeping parts with the text '0'; the whole message must remain deep-equal.",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "03-leading-aborted-step-trim",
+   "intent": "Only the leading content-less step is removed; an implementation must not remove the whole assistant message or its recovery step.",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "04-middle-empty-step-trim",
+   "intent": "The empty middle step, including its own step-start and step-finish, must disappear without joining or reordering the surviving steps.",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "05-trailing-empty-step-trim",
+   "intent": "A trailing aborted step is still a step even though nothing follows it; step-finish and patch do not make it content-bearing.",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "06-multiple-empty-steps-trim",
+   "intent": "This combines an empty implicit prefix, two other empty steps, and two non-adjacent survivors; filtering individual parts instead of whole steps would fail.",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "07-all-steps-empty-and-no-parts-remove",
+   "intent": "A message whose steps are all empty is removed rather than trimmed to an empty parts array; an assistant message with no parts is also removed.",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "08-implicit-first-step-boundaries",
+   "intent": "Parts before the first step-start form a step: one message has a non-empty implicit survivor, while the other has an empty implicit prefix that must be dropped.",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "09-javascript-trim-whitespace",
+   "intent": "All characters in the blank samples are removed by JavaScript trim, while whitespace surrounding a visible character remains non-blank; Unicode-aware shortcuts often misclassify these cases.",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "10-signature-presence-not-truthiness",
+   "intent": "A signature makes blank reasoning content-bearing even when the top-level signature is the empty string; null signatures do not count.",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "11-mixed-unsigned-and-signed-reasoning",
+   "intent": "Two unsigned blank reasoning steps must be removed, the signed blank step must survive intact, and unsigned non-blank reasoning elsewhere must not be discarded.",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "12-codepoints-trim-does-not-remove",
+   "passed": null,
+   "ungradeable": true,
+   "problems": [
+    "no expected entry per input message, so there is nothing to compare against"
+   ]
+  }
+ ]
+}

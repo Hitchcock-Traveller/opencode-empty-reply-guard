@@ -1,0 +1,209 @@
+{
+ "examiner": "oracle-paper",
+ "cases": 36,
+ "passed": 35,
+ "failed": 1,
+ "excluded": 0,
+ "disputed": 0,
+ "oracle_gates": [
+  {
+   "oracle": "C:\\Users\\rog\\AppData\\Local\\Temp\\empty-reply-guard-selftest-GwBJry\\bad-oracle.mjs",
+   "passed": 12,
+   "total": 36,
+   "used": false
+  }
+ ],
+ "invalid": [],
+ "excluded_cases": [],
+ "disputed_cases": [],
+ "milliseconds": 10,
+ "graded_with": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\empty-reply-guard.js",
+ "plugin_sha256": "43eb48f30a2c2f4938ef168d02dee5dded93c5dac9d884dfe25ba01938d2816e",
+ "grader_sha256": "35d2c9503f0e20c1aa47bf61fb3b9f3fdcefda9bef00889e3275b3f197f08b86",
+ "validator_sha256": "f620649a9b84d6c8c5fc0f1f6b27308afdf731b08e6a37a323160d74875be74b",
+ "examiner_note": "golden paper (grader selftest)",
+ "results": [
+  {
+   "name": "leading-reasoning-p1",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "leading-reasoning-p2",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "leading-reasoning-p3",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "leading-text-p1",
+   "passed": false,
+   "problems": [
+    "the result has 4 messages, the contract requires 3"
+   ]
+  },
+  {
+   "name": "leading-text-p2",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "leading-text-p3",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "middle-p1",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "middle-p2",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "middle-p3",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "trailing-p1",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "trailing-p2",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "trailing-p3",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "trailing-unclosed-p1",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "trailing-unclosed-p2",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "trailing-unclosed-p3",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "whole-empty-steps-p1",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "whole-empty-steps-p2",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "whole-empty-steps-p3",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "double-empty-p1",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "double-empty-p2",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "double-empty-p3",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "summary-empty-is-kept",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "compaction-mode-kept",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "user-empty-parts-kept",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "signed-empty-reasoning-is-content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "unknown-type-is-content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "empty-string-type-is-content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "file-part-is-content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "tool-any-state-is-content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "id-less-empty-assistant-is-removed",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "null-and-missing-info-kept",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "implicit-first-step-empty-prefix-trimmed",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "non-object-part-left-whole",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "typeless-object-part-left-whole",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "non-array-parts-kept",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "zero-messages",
+   "passed": true,
+   "problems": []
+  }
+ ]
+}

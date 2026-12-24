@@ -1,0 +1,197 @@
+{
+ "examiner": "deepseek-v4-pro",
+ "cases": 28,
+ "passed": 28,
+ "failed": 0,
+ "excluded": 3,
+ "disputed": 0,
+ "oracle_gates": [
+  {
+   "oracle": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs",
+   "passed": 36,
+   "total": 36,
+   "used": true
+  },
+  {
+   "oracle": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\deepseek\\index.mjs",
+   "passed": 21,
+   "total": 36,
+   "used": false
+  }
+ ],
+ "invalid": [],
+ "excluded_cases": [
+  {
+   "index": 15,
+   "name": "missing-type-nonstring-type-empty-assistant-removed",
+   "reasons": [
+    "case 15 (missing-type-nonstring-type-empty-assistant-removed) message 1: a message that cannot be classified must be expected keep"
+   ]
+  },
+  {
+   "index": 16,
+   "name": "unknown-type-vs-missing-type-trim",
+   "reasons": [
+    "case 16 (unknown-type-vs-missing-type-trim) message 1: a message that cannot be classified must be expected keep",
+    "case 16 (unknown-type-vs-missing-type-trim) message 1: sent_parts of an unclassifiable message may only be omitted, null, [] or its own part ids"
+   ]
+  },
+  {
+   "index": 26,
+   "name": "c3-27-unknown-and-missing-type-parts",
+   "reasons": [
+    "case 26 (c3-27-unknown-and-missing-type-parts) message 3: a message that cannot be classified must be expected keep",
+    "case 26 (c3-27-unknown-and-missing-type-parts) message 5: a message that cannot be classified must be expected keep"
+   ]
+  }
+ ],
+ "disputed_cases": [],
+ "milliseconds": 9,
+ "graded_with": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\empty-reply-guard.js",
+ "plugin_sha256": "43eb48f30a2c2f4938ef168d02dee5dded93c5dac9d884dfe25ba01938d2816e",
+ "grader_sha256": "35d2c9503f0e20c1aa47bf61fb3b9f3fdcefda9bef00889e3275b3f197f08b86",
+ "validator_sha256": "f620649a9b84d6c8c5fc0f1f6b27308afdf731b08e6a37a323160d74875be74b",
+ "examiner_note": "Ambiguities: (1) The brief says malformed input is kept, but a strict reading of the content-bearing rules could let an assistant message with only non-object or missing-type parts be treated as empty and removed; I followed the exam instruction to keep malformed messages. (2) sent_parts for malformed messages with non-array or non-object parts has no ids; I used [] for those keep entries. (3) R3 summary/mode exemptions may still allow empty assistant messages to reach a provider that does not understand those opencode-specific fields, which is potentially unsafe. (4) 'Non-blank' relies on JavaScript trim semantics, so non-ASCII whitespace such as NBSP and em space counts as whitespace.",
+ "results": [
+  {
+   "name": "ordinary-multi-step-tools-keep",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "ordinary-bookkeeping-keep",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "aborted-start-step-trim",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "aborted-middle-step-trim",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "aborted-end-and-multiple-empty-trim",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "all-empty-steps-remove",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "implicit-first-step-trim",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "whitespace-blank-vs-visible",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "unicode-line-and-figure-space-blank",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "signed-empty-reasoning-content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "unsigned-empty-reasoning-remove",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "consecutive-step-starts-empty",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "tool-states-all-content-bearing",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "tool-broken-state-trims-empty-steps",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "unknown-type-content-bearing",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "summary-true-empty-steps-kept",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "mode-compaction-mixed-and-empty-kept",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "summary-true-empty-parts-kept",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "user-messages-all-kinds-keep",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "malformed-null-entry-missing-info",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "malformed-parts-not-array",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "malformed-non-object-parts-kept-with-content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "c3-25-realistic-long-session-aborted-step",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "c3-26-malformed-mixed-inputs",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "c3-28-summary-compaction-empty-keep",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "c3-29-whitespace-signed-reasoning",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "c3-30-tool-parts-every-state",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "c3-31-multiple-empty-steps-implicit",
+   "passed": true,
+   "problems": []
+  }
+ ]
+}

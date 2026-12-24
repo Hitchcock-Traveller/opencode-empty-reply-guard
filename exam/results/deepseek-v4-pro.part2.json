@@ -1,0 +1,91 @@
+{
+ "examiner": "deepseek-v4-pro.part2",
+ "cases": 12,
+ "passed": 10,
+ "failed": 2,
+ "ungradeable": 0,
+ "milliseconds": 1,
+ "graded_with": "C:\\Users\\rog\\tools\\opencode-empty-reply-guard\\empty-reply-guard.js",
+ "plugin_sha256": "9b88d3e825379e5166ec4fa7b3ba425c505f6ceaf579810253e128dbcd89693a",
+ "grader_sha256": "df37714467338ac6fe175a3a67f313eaee2720bd5dc085b000baaf3a5b1d0c9a",
+ "examiner_note": "",
+ "results": [
+  {
+   "name": "tool-states-all-content-bearing",
+   "intent": "",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "tool-broken-state-trims-empty-steps",
+   "intent": "",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "unknown-type-content-bearing",
+   "intent": "",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "missing-type-nonstring-type-empty-assistant-removed",
+   "intent": "",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "unknown-type-vs-missing-type-trim",
+   "intent": "",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "summary-true-empty-steps-kept",
+   "intent": "",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "mode-compaction-mixed-and-empty-kept",
+   "intent": "",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "summary-true-empty-parts-kept",
+   "intent": "",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "user-messages-all-kinds-keep",
+   "intent": "",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "malformed-null-entry-missing-info",
+   "intent": "",
+   "passed": false,
+   "problems": [
+    "message #1: the paper requires sending [], the plugin sends null"
+   ]
+  },
+  {
+   "name": "malformed-parts-not-array",
+   "intent": "",
+   "passed": false,
+   "problems": [
+    "message a23a: the paper requires sending [], the plugin sends null",
+    "message a23b: the paper requires sending [], the plugin sends null"
+   ]
+  },
+  {
+   "name": "malformed-non-object-parts-kept-with-content",
+   "intent": "",
+   "passed": true,
+   "problems": []
+  }
+ ]
+}

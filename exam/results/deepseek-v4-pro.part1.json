@@ -1,0 +1,86 @@
+{
+ "examiner": "deepseek-v4-pro.part1",
+ "cases": 12,
+ "passed": 12,
+ "failed": 0,
+ "ungradeable": 0,
+ "milliseconds": 0,
+ "graded_with": "C:\\Users\\rog\\tools\\opencode-empty-reply-guard\\empty-reply-guard.js",
+ "plugin_sha256": "9b88d3e825379e5166ec4fa7b3ba425c505f6ceaf579810253e128dbcd89693a",
+ "grader_sha256": "df37714467338ac6fe175a3a67f313eaee2720bd5dc085b000baaf3a5b1d0c9a",
+ "examiner_note": "",
+ "results": [
+  {
+   "name": "ordinary-multi-step-tools-keep",
+   "intent": "ordinary conversation with multiple steps and tool must be deep-equal unchanged",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "ordinary-bookkeeping-keep",
+   "intent": "snapshot and patch never count as content but ordinary non-empty steps keep them unchanged",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "aborted-start-step-trim",
+   "intent": "empty first step must be removed while keeping later non-empty step",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "aborted-middle-step-trim",
+   "intent": "empty middle step must be removed without disturbing earlier or later non-empty steps",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "aborted-end-and-multiple-empty-trim",
+   "intent": "several trailing empty steps are removed leaving only first non-empty step",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "all-empty-steps-remove",
+   "intent": "assistant whose every step is contentless must be removed entirely",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "implicit-first-step-trim",
+   "intent": "parts before any step-start form an implicit step; empty implicit and non-empty implicit behaviors must be correct",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "whitespace-blank-vs-visible",
+   "intent": "ASCII and non-ASCII whitespace-only text are empty, but whitespace plus visible char is content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "unicode-line-and-figure-space-blank",
+   "intent": "line separator and figure space are removed by JS trim, so whitespace-only text is blank; adding visible char makes it content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "signed-empty-reasoning-content",
+   "intent": "empty reasoning counts as content only when it carries a signature; metadata and top-level signatures both count",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "unsigned-empty-reasoning-remove",
+   "intent": "unsigned empty and whitespace-only reasoning are not content, so all-empty assistant is removed",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "consecutive-step-starts-empty",
+   "intent": "consecutive step-start parts create zero-part empty steps; only non-empty step parts remain",
+   "passed": true,
+   "problems": []
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "plugin": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\empty-reply-guard.js",
+ "total": 2000,
+ "divergentGroups": 0,
+ "perOracle": [
+  {
+   "oracle": "exam\\oracles\\kimi\\index.mjs",
+   "divergentGroups": 0
+  },
+  {
+   "oracle": "exam\\oracles\\round4\\deepseek.mjs",
+   "divergentGroups": 0
+  }
+ ],
+ "divergences": []
+}

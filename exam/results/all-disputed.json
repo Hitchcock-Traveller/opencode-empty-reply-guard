@@ -1,0 +1,237 @@
+{
+ "examiner": "all-disputed",
+ "cases": 0,
+ "passed": 0,
+ "failed": 0,
+ "excluded": 0,
+ "disputed": 30,
+ "oracle_gates": [
+  {
+   "oracle": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs",
+   "passed": 36,
+   "total": 36,
+   "used": true
+  }
+ ],
+ "invalid": [],
+ "excluded_cases": [],
+ "disputed_cases": [
+  {
+   "index": 0,
+   "name": "all-disputed-0",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-0\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-0\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 1,
+   "name": "all-disputed-1",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-1\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-1\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 2,
+   "name": "all-disputed-2",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-2\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-2\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 3,
+   "name": "all-disputed-3",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-3\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-3\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 4,
+   "name": "all-disputed-4",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-4\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-4\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 5,
+   "name": "all-disputed-5",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-5\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-5\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 6,
+   "name": "all-disputed-6",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-6\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-6\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 7,
+   "name": "all-disputed-7",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-7\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-7\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 8,
+   "name": "all-disputed-8",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-8\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-8\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 9,
+   "name": "all-disputed-9",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-9\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-9\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 10,
+   "name": "all-disputed-10",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-10\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-10\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 11,
+   "name": "all-disputed-11",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-11\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-11\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 12,
+   "name": "all-disputed-12",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-12\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-12\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 13,
+   "name": "all-disputed-13",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-13\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-13\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 14,
+   "name": "all-disputed-14",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-14\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-14\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 15,
+   "name": "all-disputed-15",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-15\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-15\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 16,
+   "name": "all-disputed-16",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-16\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-16\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 17,
+   "name": "all-disputed-17",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-17\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-17\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 18,
+   "name": "all-disputed-18",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-18\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-18\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 19,
+   "name": "all-disputed-19",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-19\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-19\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 20,
+   "name": "all-disputed-20",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-20\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-20\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 21,
+   "name": "all-disputed-21",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-21\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-21\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 22,
+   "name": "all-disputed-22",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-22\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-22\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 23,
+   "name": "all-disputed-23",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-23\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-23\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 24,
+   "name": "all-disputed-24",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-24\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-24\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 25,
+   "name": "all-disputed-25",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-25\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-25\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 26,
+   "name": "all-disputed-26",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-26\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-26\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 27,
+   "name": "all-disputed-27",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-27\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-27\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 28,
+   "name": "all-disputed-28",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-28\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-28\",\"action\":\"remove\"}]"
+   ]
+  },
+  {
+   "index": 29,
+   "name": "all-disputed-29",
+   "reasons": [
+    "oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs disagrees at message position(s) 0 — examiner expected: [{\"id\":\"disputed-29\",\"action\":\"keep\",\"sent_parts\":[]}] — oracle C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs result: [{\"id\":\"disputed-29\",\"action\":\"remove\"}]"
+   ]
+  }
+ ],
+ "milliseconds": 2,
+ "graded_with": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\empty-reply-guard.js",
+ "plugin_sha256": "43eb48f30a2c2f4938ef168d02dee5dded93c5dac9d884dfe25ba01938d2816e",
+ "grader_sha256": "35d2c9503f0e20c1aa47bf61fb3b9f3fdcefda9bef00889e3275b3f197f08b86",
+ "validator_sha256": "f620649a9b84d6c8c5fc0f1f6b27308afdf731b08e6a37a323160d74875be74b",
+ "examiner_note": "",
+ "results": []
+}

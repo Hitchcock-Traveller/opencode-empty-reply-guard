@@ -1,0 +1,186 @@
+{
+ "examiner": "kimi-k3.1-pro-chunked",
+ "cases": 29,
+ "passed": 29,
+ "failed": 0,
+ "excluded": 1,
+ "disputed": 0,
+ "oracle_gates": [
+  {
+   "oracle": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\kimi\\index.mjs",
+   "passed": 36,
+   "total": 36,
+   "used": true
+  },
+  {
+   "oracle": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\exam\\oracles\\deepseek\\index.mjs",
+   "passed": 21,
+   "total": 36,
+   "used": false
+  }
+ ],
+ "invalid": [],
+ "excluded_cases": [
+  {
+   "index": 16,
+   "name": "p4-17-missing-and-nonstring-types",
+   "reasons": [
+    "case 16 (p4-17-missing-and-nonstring-types) message 1: a message that cannot be classified must be expected keep"
+   ]
+  }
+ ],
+ "disputed_cases": [],
+ "milliseconds": 7,
+ "graded_with": "C:\\Users\\rog\\Tools\\opencode-empty-reply-guard\\empty-reply-guard.js",
+ "plugin_sha256": "43eb48f30a2c2f4938ef168d02dee5dded93c5dac9d884dfe25ba01938d2816e",
+ "grader_sha256": "35d2c9503f0e20c1aa47bf61fb3b9f3fdcefda9bef00889e3275b3f197f08b86",
+ "validator_sha256": "f620649a9b84d6c8c5fc0f1f6b27308afdf731b08e6a37a323160d74875be74b",
+ "examiner_note": "Assistant file parts are not classifiable from the contract: file is listed in the assistant table, so it is not an unknown type, but it appears in neither the content-bearing nor the never-content-bearing list. I therefore avoided making any expected result depend on a file-only step. Throwing accessors and frozen objects cannot be represented in JSON and require a JavaScript harness. The Background's absolute guarantee is broader than R1-R4: R3 deliberately retains even empty summary/compaction assistants, R4 leaves unhandleable input unchanged, and unknown types are only assumed to be content, so provider acceptance is not guaranteed in all of those cases. In particular, an exempt empty assistant could still cause the stated provider rejection. R2 also changes provider-visible step sequencing; the live sessions are integration checks, not proof that such trimming is safe for every provider.",
+ "results": [
+  {
+   "name": "p1-ordinary-conversation",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p1-empty-step-at-start",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p1-empty-step-in-middle",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p1-empty-step-at-end",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p1-several-empty-steps",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p2-06-all-steps-empty",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p2-07-implicit-first-steps",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p2-08-trimmable-whitespace-is-empty",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p2-09-nonblank-edge-characters",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p2-10-filter-steps-not-parts",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p3-11-metadata-signature-vs-empty-reasoning",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p3-12-top-level-and-legacy-signatures",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p3-13-standard-and-missing-tool-states",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p3-14-broken-tool-states-survive-trimming",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p3-15-tool-only-middle-step-keeps-markers",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p4-16-unknown-type-is-content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p4-18-summary-true-exemption",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p4-19-compaction-mode-exemption",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p4-20-exemption-values-are-exact",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p5-21-user-part-kinds",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p5-22-empty-and-unknown-users",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p5-23-null-message-entry",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p5-24-missing-info-and-nonarray-parts",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p5-25-non-object-assistant-part",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p6-26-realistic-aborted-step",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p6-27-empty-string-type-is-content",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p6-28-falsy-signatures-count",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p6-29-decorated-bookkeeping-is-empty",
+   "passed": true,
+   "problems": []
+  },
+  {
+   "name": "p6-30-step-boundaries-and-retained-blanks",
+   "passed": true,
+   "problems": []
+  }
+ ]
+}
